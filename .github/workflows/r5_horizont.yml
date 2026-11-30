@@ -1,0 +1,32 @@
+name: Backtest Runde 5 – Horizont 15–20 J. + echte ETFs
+
+# Nur Analyse (tools/research/r5_horizont.py): rollierende 15/20 Jahre, echte ETFs in Euro.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/backtest-runde1]
+    paths: [.github/workflows/r5_horizont.yml, tools/research/r5_horizont.py]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  r4:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python tools/research/r5_horizont.py --out r5.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r5-result
+          path: r5.json
+          retention-days: 30
