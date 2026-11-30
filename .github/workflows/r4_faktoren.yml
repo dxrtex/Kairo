@@ -1,0 +1,32 @@
+name: Backtest Runde 4 – Faktor-Mischungen
+
+# Nur Analyse (tools/research/r4_faktoren.py): Kenneth-French-Ersatzreihen ab 1990.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/backtest-runde1]
+    paths: [.github/workflows/r4_faktoren.yml, tools/research/r4_faktoren.py]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  r4:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python tools/research/r4_faktoren.py --out r4.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r4-result
+          path: r4.json
+          retention-days: 30
