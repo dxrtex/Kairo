@@ -23,9 +23,11 @@ from r3_etf_mix import ff_monthly, stats, mix  # noqa: E402
 
 MIXES = {
     "100 % Welt-ETF": {"W": 1},
-    "70/30 Welt + Small Value": {"W": .7, "SCV": .3},
+    "70/30 Welt + Small Value (Zettel B)": {"W": .7, "SCV": .3},
     "50/50 Welt + Small Value": {"W": .5, "SCV": .5},
-    "60 Welt · 30 SV · 10 Schwellenl. SV": {"W": .6, "SCV": .3, "EMSCV": .1},
+    "Mein Vorschlag: 60 Welt · 30 SV · 10 Schwellenl. SV": {"W": .6, "SCV": .3, "EMSCV": .1},
+    "Zettel A: 60 Welt · 25 SV · 15 Momentum": {"W": .6, "SCV": .25, "MOM": .15},
+    "60 Welt · 25 SV · 15 Momentum · Variante 10 Schwellenl.": {"W": .55, "SCV": .25, "MOM": .1, "EMSCV": .1},
     "50 Welt · 20 SV · 15 Momentum · 15 Qualität": {"W": .5, "SCV": .2, "MOM": .15, "QUAL": .15},
     "40 SV · 30 Momentum · 30 Qualität": {"SCV": .4, "MOM": .3, "QUAL": .3},
     "35 Welt · 25 SV · 20 Mom · 20 Qual": {"W": .35, "SCV": .25, "MOM": .2, "QUAL": .2},
@@ -62,7 +64,7 @@ def main(out: Path) -> None:
     for yrs in (15, 20):
         n = yrs * 12
         rw = {nm: rolling(s, n).dropna() for nm, s in series.items()}
-        base, b70 = rw["100 % Welt-ETF"], rw["70/30 Welt + Small Value"]
+        base, b70 = rw["100 % Welt-ETF"], rw["70/30 Welt + Small Value (Zettel B)"]
         print(f"\n===== A) alle {yrs}-Jahres-Zeiträume seit 1990 ({len(base)} Stück, Rendite p. a.) =====", flush=True)
         print(f"  {'Mischung':44s} {'schlechtester':>13s} {'10-%-Fall':>10s} {'Median':>8s} {'bester':>8s} {'vor Welt':>9s} {'vor 70/30':>10s}", flush=True)
         R["rolling"][yrs] = {}
