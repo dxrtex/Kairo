@@ -24,8 +24,8 @@ Schnelligkeit: erste Zahlen im Mittel 666 Min. nach der Meldezeit (90 % innerhal
 |---|---|---|
 | -0%–30% | 11 | 45% |
 | 30%–40% | 116 | 43% |
-| 40%–50% | 162 | 46% |
-| 50%–60% | 198 | 50% |
+| 40%–50% | 162 | 45% |
+| 50%–60% | 198 | 49% |
 | 60%–70% | 61 | 41% |
 | 70%–100% | 23 | 57% |
 
@@ -35,9 +35,9 @@ Schnelligkeit: erste Zahlen im Mittel 666 Min. nach der Meldezeit (90 % innerhal
 |---|---|---|---|---|
 | deutlich unter Erwartung (< −10 %) | 46% (26) | 45% (11) | 42% (33) | 37% (70) |
 | unter Erwartung (−10 bis −2 %) | 7% (14) | 17% (6) | 70% (20) | 41% (54) |
-| im Rahmen (±2 %) | 33% (18) | 25% (4) | 44% (18) | 45% (44) |
+| im Rahmen (±2 %) | 33% (18) | 25% (4) | 39% (18) | 45% (44) |
 | über Erwartung (+2 bis +10 %) | 37% (27) | 25% (8) | 46% (59) | 44% (63) |
-| deutlich über Erwartung (> +10 %) | 39% (33) | 48% (21) | 61% (114) | 53% (118) |
+| deutlich über Erwartung (> +10 %) | 39% (33) | 48% (21) | 60% (114) | 53% (118) |
 
 ## Vorschläge zur Anpassung
 
@@ -106,12 +106,12 @@ Rollierend geprüft an 178 jüngeren Meldungen (3 Zeiträume, je nur mit ältere
 
 | Merkmal | Gewicht |
 |---|---|
-| Grundwert (Marktlage) | -0.17 |
-| Langzeit-Quote Gewinn × Ausblick | +0.44 |
+| Grundwert (Marktlage) | -0.18 |
+| Langzeit-Quote Gewinn × Ausblick | +0.43 |
 | Umsatz-Überraschung | +0.25 |
 
 | Zeitraum | n | Brier Modell | Brier gezeigt | Richtung Modell | Richtung gezeigt |
 |---|---|---|---|---|---|
 | 2026-11-11 – 2026-11-16 | 108 | 0.243 | 0.245 | 59% | 53% |
 | 2026-11-17 – 2026-11-22 | 33 | 0.258 | 0.263 | 55% | 52% |
-| 2026-11-23 – 2026-12-01 | 37 | 0.248 | 0.251 | 49% | 51% |
+| 2026-11-23 – 2026-12-01 | 37 | 0.250 | 0.252 | 49% | 51% |
