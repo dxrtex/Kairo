@@ -63,22 +63,22 @@ Schnelligkeit: erste Zahlen im Mittel 666 Min. nach der Meldezeit (90 % innerhal
 
 ## Warum lagen wir falsch? (automatische Ursachensuche)
 
-88 Fehlprognosen und 483 Vergleichsfälle untersucht.
+89 Fehlprognosen und 482 Vergleichsfälle untersucht.
 
-- Markt: Bei 36% der Fehlprognosen lief der Gesamtmarkt am selben Tag um ≥ 1 % in dieselbe Richtung; bei 17% war die Bewegung über dem Markt kleiner als 3% – dann lag es eher am Markt als an den Zahlen.
+- Markt: Bei 35% der Fehlprognosen lief der Gesamtmarkt am selben Tag um ≥ 1 % in dieselbe Richtung; bei 17% war die Bewegung über dem Markt kleiner als 3% – dann lag es eher am Markt als an den Zahlen.
 - Vorlauf (20 Handelstage davor): Fehlprognosen Ø -11.7%, getroffene Ø -5.5%.
 
 | Grund in den Schlagzeilen danach | bei Fehlprognosen | bei getroffenen | Faktor |
 |---|---|---|---|
-| Ausblick | 33% (29) | 28% | 1.2 |
+| Ausblick | 34% (30) | 28% | 1.2 |
 | Marge | 12% (11) | 8% | 1.6 |
-| Umsatz | 55% (48) | 49% | 1.1 |
-| Nutzer/Kunden | 6% (5) | 1% | 6.9 |
-| Aufträge | 9% (8) | 5% | 1.8 |
+| Umsatz | 55% (49) | 49% | 1.1 |
+| Nutzer/Kunden | 6% (5) | 1% | 6.8 |
+| Aufträge | 9% (8) | 5% | 1.7 |
 | Kosten | 3% (3) | 8% | 0.4 |
 | Zölle/Politik | 2% (2) | 1% | 2.7 |
 | KI/Rechenzentren | 11% (10) | 12% | 1.0 |
-| Management | 5% (4) | 4% | 1.2 |
+| Management | 4% (4) | 4% | 1.2 |
 | Rückkauf/Dividende | 1% (1) | 6% | 0.2 |
 | Analysten | 9% (8) | 8% | 1.2 |
 | Sondereffekt | 3% (3) | 1% | 4.1 |
