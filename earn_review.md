@@ -13,9 +13,9 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz | 19 | 37% | 0.287 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 86 | 49% | 0.249 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · nachgeeicht | 2 | 50% | 0.254 | 0.250 |
-| Ausblick gesenkt | 84 | 54% | 0.250 | 0.250 |
+| Ausblick gesenkt | 86 | 53% | 0.250 | 0.250 |
 | Ausblick bestätigt | 36 | 47% | 0.269 | 0.250 |
-| Ausblick angehoben | 187 | 48% | 0.266 | 0.250 |
+| Ausblick angehoben | 185 | 48% | 0.266 | 0.250 |
 | Ausblick keine Meldung | 279 | 53% | 0.248 | 0.250 |
 
 ## Eichung – stimmt die gezeigte Zahl?
@@ -34,10 +34,10 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Gewinn | gesenkt | bestätigt | angehoben | keine Meldung |
 |---|---|---|---|---|
 | deutlich unter Erwartung (< −10 %) | 46% (26) | 45% (11) | 42% (33) | 37% (70) |
-| unter Erwartung (−10 bis −2 %) | 7% (14) | 17% (6) | 67% (21) | 41% (54) |
+| unter Erwartung (−10 bis −2 %) | 7% (15) | 17% (6) | 70% (20) | 41% (54) |
 | im Rahmen (±2 %) | 33% (18) | 25% (4) | 44% (18) | 47% (45) |
 | über Erwartung (+2 bis +10 %) | 36% (28) | 25% (8) | 46% (61) | 48% (67) |
-| deutlich über Erwartung (> +10 %) | 43% (35) | 48% (21) | 59% (116) | 52% (120) |
+| deutlich über Erwartung (> +10 %) | 44% (36) | 48% (21) | 59% (115) | 52% (120) |
 
 ## Vorschläge zur Anpassung
 
@@ -103,16 +103,16 @@ Geprüft an den jüngeren 293 Meldungen: Brier nachgeeicht 0.250 gegen gezeigt 0
 
 ## Prognose-Modell (Langzeit-Quote + Umsatz, auf eigene Meldungen geeicht)
 
-Rollierend geprüft an 155 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.247 gegen gezeigt 0.252, Richtung 53% gegen 50%, besser in 3 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
+Rollierend geprüft an 155 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.248 gegen gezeigt 0.252, Richtung 52% gegen 50%, besser in 3 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
 
 | Merkmal | Gewicht |
 |---|---|
 | Grundwert (Marktlage) | -0.17 |
-| Langzeit-Quote Gewinn × Ausblick | +0.42 |
+| Langzeit-Quote Gewinn × Ausblick | +0.41 |
 | Umsatz-Überraschung | +0.28 |
 
 | Zeitraum | n | Brier Modell | Brier gezeigt | Richtung Modell | Richtung gezeigt |
 |---|---|---|---|---|---|
 | 2026-11-12 – 2026-11-17 | 75 | 0.237 | 0.241 | 60% | 55% |
 | 2026-11-18 – 2026-11-24 | 51 | 0.252 | 0.255 | 53% | 53% |
-| 2026-11-25 – 2026-12-03 | 29 | 0.265 | 0.273 | 34% | 31% |
+| 2026-11-25 – 2026-12-03 | 29 | 0.270 | 0.273 | 31% | 31% |
