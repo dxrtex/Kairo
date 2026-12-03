@@ -13,8 +13,8 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz | 19 | 37% | 0.287 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 82 | 50% | 0.249 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · nachgeeicht | 2 | 50% | 0.254 | 0.250 |
-| Ausblick gesenkt | 85 | 53% | 0.251 | 0.250 |
-| Ausblick bestätigt | 36 | 47% | 0.269 | 0.250 |
+| Ausblick gesenkt | 84 | 52% | 0.253 | 0.250 |
+| Ausblick bestätigt | 37 | 49% | 0.266 | 0.250 |
 | Ausblick angehoben | 184 | 48% | 0.266 | 0.250 |
 | Ausblick keine Meldung | 277 | 53% | 0.247 | 0.250 |
 
@@ -36,7 +36,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | deutlich unter Erwartung (< −10 %) | 46% (26) | 45% (11) | 42% (33) | 37% (70) |
 | unter Erwartung (−10 bis −2 %) | 7% (14) | 17% (6) | 70% (20) | 41% (54) |
 | im Rahmen (±2 %) | 33% (18) | 25% (4) | 44% (18) | 47% (45) |
-| über Erwartung (+2 bis +10 %) | 36% (28) | 25% (8) | 46% (61) | 46% (65) |
+| über Erwartung (+2 bis +10 %) | 37% (27) | 22% (9) | 46% (61) | 46% (65) |
 | deutlich über Erwartung (> +10 %) | 44% (36) | 48% (21) | 60% (114) | 52% (120) |
 
 ## Vorschläge zur Anpassung
@@ -114,4 +114,4 @@ Rollierend geprüft an 151 jüngeren Meldungen (3 Zeiträume, je nur mit ältere
 |---|---|---|---|---|---|
 | 2026-11-12 – 2026-11-17 | 75 | 0.237 | 0.241 | 60% | 55% |
 | 2026-11-18 – 2026-11-23 | 37 | 0.265 | 0.266 | 46% | 46% |
-| 2026-11-24 – 2026-12-02 | 39 | 0.256 | 0.259 | 46% | 46% |
+| 2026-11-24 – 2026-12-02 | 39 | 0.258 | 0.259 | 46% | 46% |
