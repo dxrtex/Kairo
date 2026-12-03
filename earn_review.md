@@ -1,22 +1,22 @@
 # Prognose-Bilanz Quartalszahlen
 
-Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhalb 1324 Min., 420 Meldungen); Mitteilung im Mittel 2 Min. danach.
+Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhalb 1324 Min., 421 Meldungen); Mitteilung im Mittel 2 Min. danach.
 
-774 Meldungen mit Kursreaktion (2026-10-27 bis 2026-12-02), davon 584 mit aufgezeichneter Prognose.
+775 Meldungen mit Kursreaktion (2026-10-27 bis 2026-12-03), davon 585 mit aufgezeichneter Prognose.
 
 | Bereich | n | Richtung getroffen | Brier (kleiner = besser) | Münzwurf |
 |---|---|---|---|---|
-| alle | 584 | 51% | 0.255 | 0.250 |
+| alle | 585 | 51% | 0.255 | 0.250 |
 | Stand 2026-10-30 Gewinn+Ausblick | 13 | 46% | 0.261 | 0.250 |
 | Stand 2026-11-03b Asien-Quoten+Ausblick-Quelle | 191 | 48% | 0.269 | 0.250 |
 | Stand 2026-11-03b Asien-Quoten+Ausblick-Quelle · nachgeeicht | 275 | 55% | 0.245 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz | 19 | 37% | 0.287 | 0.250 |
-| Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 84 | 50% | 0.248 | 0.250 |
+| Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 85 | 49% | 0.249 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · nachgeeicht | 2 | 50% | 0.254 | 0.250 |
 | Ausblick gesenkt | 86 | 53% | 0.250 | 0.250 |
 | Ausblick bestätigt | 36 | 47% | 0.269 | 0.250 |
 | Ausblick angehoben | 185 | 48% | 0.266 | 0.250 |
-| Ausblick keine Meldung | 277 | 53% | 0.247 | 0.250 |
+| Ausblick keine Meldung | 278 | 53% | 0.248 | 0.250 |
 
 ## Eichung – stimmt die gezeigte Zahl?
 
@@ -24,7 +24,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 |---|---|---|
 | -0%–30% | 11 | 45% |
 | 30%–40% | 121 | 44% |
-| 40%–50% | 166 | 46% |
+| 40%–50% | 167 | 47% |
 | 50%–60% | 202 | 49% |
 | 60%–70% | 61 | 41% |
 | 70%–100% | 23 | 57% |
@@ -36,7 +36,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | deutlich unter Erwartung (< −10 %) | 46% (26) | 45% (11) | 42% (33) | 37% (70) |
 | unter Erwartung (−10 bis −2 %) | 7% (15) | 17% (6) | 70% (20) | 41% (54) |
 | im Rahmen (±2 %) | 33% (18) | 25% (4) | 44% (18) | 47% (45) |
-| über Erwartung (+2 bis +10 %) | 36% (28) | 25% (8) | 46% (61) | 46% (65) |
+| über Erwartung (+2 bis +10 %) | 36% (28) | 25% (8) | 46% (61) | 47% (66) |
 | deutlich über Erwartung (> +10 %) | 44% (36) | 48% (21) | 59% (115) | 52% (120) |
 
 ## Vorschläge zur Anpassung
@@ -63,7 +63,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 
 ## Warum lagen wir falsch? (automatische Ursachensuche)
 
-92 Fehlprognosen und 492 Vergleichsfälle untersucht.
+92 Fehlprognosen und 493 Vergleichsfälle untersucht.
 
 - Markt: Bei 34% der Fehlprognosen lief der Gesamtmarkt am selben Tag um ≥ 1 % in dieselbe Richtung; bei 16% war die Bewegung über dem Markt kleiner als 3% – dann lag es eher am Markt als an den Zahlen.
 - Vorlauf (20 Handelstage davor): Fehlprognosen Ø -11.6%, getroffene Ø -5.4%.
@@ -73,7 +73,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Ausblick | 36% (33) | 28% | 1.3 |
 | Marge | 13% (12) | 8% | 1.6 |
 | Umsatz | 55% (51) | 49% | 1.1 |
-| Nutzer/Kunden | 5% (5) | 1% | 5.3 |
+| Nutzer/Kunden | 5% (5) | 1% | 5.4 |
 | Aufträge | 10% (9) | 5% | 1.9 |
 | Kosten | 3% (3) | 8% | 0.4 |
 | Zölle/Politik | 2% (2) | 1% | 2.7 |
@@ -99,11 +99,11 @@ Beispiele:
 
 ## Automatische Nacheichung (Gewinn × Ausblick)
 
-Geprüft an den jüngeren 292 Meldungen: Brier nachgeeicht 0.250 gegen gezeigt 0.251 → **übernommen** (die App nutzt ab jetzt die nachgeeichten Werte).
+Geprüft an den jüngeren 293 Meldungen: Brier nachgeeicht 0.250 gegen gezeigt 0.251 → **übernommen** (die App nutzt ab jetzt die nachgeeichten Werte).
 
 ## Prognose-Modell (Langzeit-Quote + Umsatz, auf eigene Meldungen geeicht)
 
-Rollierend geprüft an 153 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.248 gegen gezeigt 0.251, Richtung 53% gegen 50%, besser in 3 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
+Rollierend geprüft an 154 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.248 gegen gezeigt 0.251, Richtung 53% gegen 50%, besser in 3 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
 
 | Merkmal | Gewicht |
 |---|---|
@@ -114,5 +114,5 @@ Rollierend geprüft an 153 jüngeren Meldungen (3 Zeiträume, je nur mit ältere
 | Zeitraum | n | Brier Modell | Brier gezeigt | Richtung Modell | Richtung gezeigt |
 |---|---|---|---|---|---|
 | 2026-11-12 – 2026-11-17 | 75 | 0.237 | 0.241 | 60% | 55% |
-| 2026-11-18 – 2026-11-23 | 37 | 0.265 | 0.266 | 46% | 46% |
-| 2026-11-24 – 2026-12-02 | 41 | 0.253 | 0.257 | 46% | 46% |
+| 2026-11-18 – 2026-11-24 | 51 | 0.252 | 0.255 | 53% | 53% |
+| 2026-11-25 – 2026-12-03 | 28 | 0.269 | 0.273 | 32% | 32% |
