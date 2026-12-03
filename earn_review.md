@@ -1,6 +1,6 @@
 # Prognose-Bilanz Quartalszahlen
 
-Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhalb 1324 Min., 418 Meldungen); Mitteilung im Mittel 2 Min. danach.
+Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhalb 1324 Min., 420 Meldungen); Mitteilung im Mittel 2 Min. danach.
 
 770 Meldungen mit Kursreaktion (2026-10-27 bis 2026-12-02), davon 580 mit aufgezeichneter Prognose.
 
