@@ -13,9 +13,9 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz | 19 | 37% | 0.287 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 89 | 49% | 0.250 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · nachgeeicht | 2 | 50% | 0.254 | 0.250 |
-| Ausblick gesenkt | 85 | 53% | 0.251 | 0.250 |
+| Ausblick gesenkt | 86 | 53% | 0.250 | 0.250 |
 | Ausblick bestätigt | 36 | 47% | 0.269 | 0.250 |
-| Ausblick angehoben | 189 | 48% | 0.266 | 0.250 |
+| Ausblick angehoben | 188 | 48% | 0.267 | 0.250 |
 | Ausblick keine Meldung | 279 | 53% | 0.248 | 0.250 |
 
 ## Eichung – stimmt die gezeigte Zahl?
@@ -34,7 +34,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Gewinn | gesenkt | bestätigt | angehoben | keine Meldung |
 |---|---|---|---|---|
 | deutlich unter Erwartung (< −10 %) | 46% (26) | 45% (11) | 42% (33) | 37% (70) |
-| unter Erwartung (−10 bis −2 %) | 7% (14) | 17% (6) | 67% (21) | 41% (54) |
+| unter Erwartung (−10 bis −2 %) | 7% (15) | 17% (6) | 70% (20) | 41% (54) |
 | im Rahmen (±2 %) | 33% (18) | 25% (4) | 44% (18) | 47% (45) |
 | über Erwartung (+2 bis +10 %) | 36% (28) | 25% (8) | 48% (63) | 47% (66) |
 | deutlich über Erwartung (> +10 %) | 44% (36) | 48% (21) | 59% (116) | 53% (121) |
@@ -107,7 +107,7 @@ Rollierend geprüft an 158 jüngeren Meldungen (3 Zeiträume, je nur mit ältere
 
 | Merkmal | Gewicht |
 |---|---|
-| Grundwert (Marktlage) | -0.17 |
+| Grundwert (Marktlage) | -0.16 |
 | Langzeit-Quote Gewinn × Ausblick | +0.41 |
 | Umsatz-Überraschung | +0.28 |
 
@@ -115,4 +115,4 @@ Rollierend geprüft an 158 jüngeren Meldungen (3 Zeiträume, je nur mit ältere
 |---|---|---|---|---|---|
 | 2026-11-12 – 2026-11-17 | 75 | 0.237 | 0.241 | 60% | 55% |
 | 2026-11-18 – 2026-11-24 | 51 | 0.252 | 0.255 | 53% | 53% |
-| 2026-11-25 – 2026-12-03 | 32 | 0.269 | 0.272 | 38% | 34% |
+| 2026-11-25 – 2026-12-03 | 32 | 0.268 | 0.272 | 38% | 34% |
