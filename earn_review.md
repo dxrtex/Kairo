@@ -63,17 +63,17 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 
 ## Warum lagen wir falsch? (automatische Ursachensuche)
 
-94 Fehlprognosen und 498 Vergleichsfälle untersucht.
+93 Fehlprognosen und 499 Vergleichsfälle untersucht.
 
-- Markt: Bei 33% der Fehlprognosen lief der Gesamtmarkt am selben Tag um ≥ 1 % in dieselbe Richtung; bei 17% war die Bewegung über dem Markt kleiner als 3% – dann lag es eher am Markt als an den Zahlen.
-- Vorlauf (20 Handelstage davor): Fehlprognosen Ø -11.5%, getroffene Ø -5.4%.
+- Markt: Bei 34% der Fehlprognosen lief der Gesamtmarkt am selben Tag um ≥ 1 % in dieselbe Richtung; bei 16% war die Bewegung über dem Markt kleiner als 3% – dann lag es eher am Markt als an den Zahlen.
+- Vorlauf (20 Handelstage davor): Fehlprognosen Ø -11.6%, getroffene Ø -5.4%.
 
 | Grund in den Schlagzeilen danach | bei Fehlprognosen | bei getroffenen | Faktor |
 |---|---|---|---|
 | Ausblick | 35% (33) | 28% | 1.3 |
 | Marge | 14% (13) | 8% | 1.7 |
-| Umsatz | 55% (52) | 49% | 1.1 |
-| Nutzer/Kunden | 5% (5) | 1% | 5.3 |
+| Umsatz | 56% (52) | 49% | 1.1 |
+| Nutzer/Kunden | 5% (5) | 1% | 5.4 |
 | Aufträge | 10% (9) | 5% | 1.9 |
 | Kosten | 4% (4) | 7% | 0.6 |
 | Zölle/Politik | 3% (3) | 1% | 4.0 |
@@ -85,7 +85,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Sondereffekt | 3% (3) | 1% | 4.0 |
 | Übernahme | 1% (1) | 5% | 0.2 |
 
-**Kandidaten für neue Merkmale:** Vorlauf: Fehlprognosen Ø -11.5% gegen -5.4% → „schon eingepreist“ als Merkmal prüfen
+**Kandidaten für neue Merkmale:** Vorlauf: Fehlprognosen Ø -11.6% gegen -5.4% → „schon eingepreist“ als Merkmal prüfen
 
 Beispiele:
 - ECG 2026-11-03: Kairo 71%, Kurs -29.3% (Markt +0.3%) · Gründe: Ausblick, Umsatz – „Everus Construction Group (ECG) Jumped, What Is Driving Attention Now?“
