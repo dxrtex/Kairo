@@ -95,3 +95,22 @@ def test_verb_im_satz_schlaegt_segment_spanne():
     g = S.parse("Increased Subsea revenue guidance to a range of $9.6 - $9.8 billion for 2026.")
     j = S.judge(g, None, 10.2e9)
     assert j["d"] == 1
+
+
+def test_rueckblick_auf_alten_ausblick_05_12():
+    # GitLab 01.12.2026: Ist-Umsatz „4.1% ahead of our guidance“ wurde als (zu niedriger) neuer Ausblick gelesen → „gesenkt“
+    t = ("GitLab delivered an exceptional quarter with revenue of $293.6 million, up 20.2% year-over-year and 4.1% ahead of our guidance. "
+         "Gross margin was 88%.")
+    assert S.parse(t) is None
+    # echter Ausblick im selben Text bleibt
+    t2 = t + " For the fourth quarter, GitLab expects revenue of $300 million to $302 million."
+    assert S.parse(t2)["mid"] == 301e6
+
+
+def test_up_from_previous_guidance_05_12():
+    # Snowflake 02.12.2026: „up from previous guidance of $6,070 million“ ist eine Anhebung – Produktumsatz ≠ Firmenumsatz-Erwartung
+    t = ("Product revenue (4) of $6,232 million, representing 39% year-over-year growth, up from previous guidance of $6,070 million, "
+         "or 36% year-over-year growth.")
+    g = S.parse(t)
+    assert S.judge(g, None, 6.6e9)["d"] == 1
+    assert S.judge(S.parse("Revenue outlook of $1.1 billion, down from prior guidance of $1.2 billion."), None, None)["d"] == -1
