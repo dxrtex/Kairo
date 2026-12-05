@@ -59,14 +59,18 @@ def data() -> pd.DataFrame:
     D["MOM"] = col(ff_monthly("Developed_6_Portfolios_ME_Prior_12_2_CSV.zip"), "BIG", "HI") - .0030 / 12
     D["QUAL"] = col(ff_monthly("Developed_6_Portfolios_ME_OP_CSV.zip"), "BIG", "HI") - .0025 / 12
     D["EMSCV"] = col(ff_monthly("Emerging_Markets_6_Portfolios_ME_BE-ME_CSV.zip"), "SMALL", "HI") - .0036 / 12
-    D["USSCV"] = col(ff_monthly("6_Portfolios_2x3_CSV.zip"), "SMALL", "HI") - .0025 / 12
+    p6us = ff_monthly("6_Portfolios_2x3_CSV.zip")
+    D["USSCV"] = col(p6us, "SMALL", "HI") - .0025 / 12
+    D["USLV"] = col(p6us, "BIG", "HI") - .0010 / 12          # große Value-Aktien USA
+    D["USSM"] = col(p6us, "ME1", "BM2") - .0010 / 12 if any("ME1" in c.upper() for c in p6us.columns) else col(p6us, "SMALL", "2") - .0010 / 12
+    D["IV"] = col(ff_monthly("Developed_6_Portfolios_ME_BE-ME_CSV.zip"), "BIG", "HI") - .0020 / 12   # große Value-Aktien Industrieländer
     try:
         D["DIV"] = col(ff_monthly("Portfolios_Formed_on_D-P_CSV.zip"), "HI30") - .0006 / 12
     except Exception as e:
         print("  Dividenden-Reihe fehlt", e, flush=True)
     df = pd.DataFrame(D)
-    y = yahoo(["VBMFX", "VUSTX", "VFITX", "GC=F", "QQQ", "VT"])
-    df = df.join(y.rename(columns={"VBMFX": "BND", "VUSTX": "LTT", "VFITX": "ITT", "GC=F": "GOLD", "QQQ": "NDX", "VT": "VT"}), how="left")
+    y = yahoo(["VBMFX", "VUSTX", "VFITX", "GC=F", "QQQ", "VT", "VGSIX", "VIPSX"])
+    df = df.join(y.rename(columns={"VBMFX": "BND", "VUSTX": "LTT", "VFITX": "ITT", "GC=F": "GOLD", "QQQ": "NDX", "VT": "VT", "VGSIX": "REIT", "VIPSX": "TIPS"}), how="left")
     return df
 
 
@@ -137,6 +141,16 @@ STATIC = {
     "All-Weather (30 Aktien/40 lang/15 mittel/15 Gold)": {"US": .3, "LTT": .4, "ITT": .15, "GOLD": .15},
     "Permanent Portfolio (je 25 Aktien/Anleihen/Gold/Cash)": {"US": .25, "LTT": .25, "GOLD": .25, "RF": .25},
     "Golden Butterfly (je 20 %)": {"US": .2, "USSCV": .2, "LTT": .2, "RF": .2, "GOLD": .2},
+    # Methoden erfolgreicher Privatanleger / Anlage-Autoren (soweit mit Daten nachbildbar)
+    "Buffett-Regel: 90 S&P 500 / 10 Cash": {"US": .9, "RF": .1},
+    "Bogleheads Drei-Fonds (48 USA/32 Welt ex USA/20 Anl.)": {"US": .48, "XUS": .32, "BND": .2},
+    "Kommer-Ansatz (angelehnt): 50 Industrie/20 Schwellen/30 SCV": {"DM": .5, "EM": .2, "SCV": .3},
+    "Swensen-Portfolio (Yale für Privatanleger)": {"US": .3, "XUS": .15, "EM": .05, "REIT": .2, "TIPS": .15, "ITT": .15},
+    "Merriman Ultimate Buy & Hold (Aktienteil)": {"US": 1/9, "USLV": 1/9, "USSM": 1/9, "USSCV": 1/9, "REIT": 1/9, "XUS": 1/9, "IV": 1/9, "SCV": 1/9, "EM": 1/9},
+    "Larry-Portfolio (Swedroe): 30 Small Value/70 Anleihen": {"USSCV": .15, "SCV": .1, "EMSCV": .05, "ITT": .7},
+    "Coffeehouse (Schultheis)": {"BND": .4, "US": .1, "USLV": .1, "USSM": .1, "USSCV": .1, "XUS": .1, "REIT": .1},
+    "Value-Investing (große, günstige Aktien, Industrieländer)": {"IV": 1},
+    "Qualitätsaktien (Buffett-Stil, hohe Profitabilität)": {"QUAL": 1},
 }
 GROUP = {"100 % Welt-ETF": "Aktien pur", "Zettel B: 70 Welt / 30 Small Cap Value": "Faktoren", "Core-Satellite 80 Welt / 20 Nasdaq-100": "Core-Satellite",
          "80/20 Welt/Anleihen": "Mischportfolios"}
