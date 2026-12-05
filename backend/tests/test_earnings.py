@@ -251,3 +251,10 @@ def test_guidance_review_2811_false_hits():
     # „Lower … Revenue; Maintains … Outlook“ ist bestätigt, nicht gesenkt (K92 Mining)
     g = E.guidance([("K92 Mining Reports Slightly Lower Q3 Revenue; Maintains 2026 Production Outlook", "u", "")], E._words("K92 Mining Inc.", "KNT.TO"))
     assert g and g["d"] == 0
+
+
+def test_guidance_review_0512_waehrung():
+    from backend.earnings import guidance
+    t = "Canadian dollar expected to rebound in 2027 as government spending lifts growth outlook"
+    assert guidance([(t, "", "")], ["Canadian", "CM"]) is None
+    assert guidance([("Canadian Imperial Bank raises outlook", "", "")], ["Canadian Imperial Bank"])["d"] == 1
