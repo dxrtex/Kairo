@@ -6,15 +6,15 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 
 | Bereich | n | Richtung getroffen | Brier (kleiner = besser) | Münzwurf |
 |---|---|---|---|---|
-| alle | 597 | 52% | 0.255 | 0.250 |
+| alle | 597 | 51% | 0.255 | 0.250 |
 | Stand 2026-10-30 Gewinn+Ausblick | 13 | 46% | 0.261 | 0.250 |
 | Stand 2026-11-03b Asien-Quoten+Ausblick-Quelle | 191 | 48% | 0.269 | 0.250 |
 | Stand 2026-11-03b Asien-Quoten+Ausblick-Quelle · nachgeeicht | 275 | 55% | 0.245 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz | 19 | 37% | 0.287 | 0.250 |
-| Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 97 | 52% | 0.248 | 0.250 |
+| Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 97 | 51% | 0.250 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · nachgeeicht | 2 | 50% | 0.254 | 0.250 |
 | Ausblick gesenkt | 88 | 55% | 0.248 | 0.250 |
-| Ausblick bestätigt | 38 | 47% | 0.267 | 0.250 |
+| Ausblick bestätigt | 38 | 45% | 0.272 | 0.250 |
 | Ausblick angehoben | 190 | 49% | 0.266 | 0.250 |
 | Ausblick keine Meldung | 281 | 53% | 0.248 | 0.250 |
 
@@ -35,7 +35,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 |---|---|---|---|---|
 | deutlich unter Erwartung (< −10 %) | 46% (26) | 45% (11) | 42% (33) | 37% (70) |
 | unter Erwartung (−10 bis −2 %) | 7% (15) | 17% (6) | 70% (20) | 42% (55) |
-| im Rahmen (±2 %) | 33% (18) | 20% (5) | 44% (18) | 48% (46) |
+| im Rahmen (±2 %) | 33% (18) | 40% (5) | 44% (18) | 48% (46) |
 | über Erwartung (+2 bis +10 %) | 36% (28) | 25% (8) | 48% (64) | 47% (66) |
 | deutlich über Erwartung (> +10 %) | 42% (38) | 45% (22) | 60% (117) | 53% (121) |
 
@@ -99,20 +99,20 @@ Beispiele:
 
 ## Automatische Nacheichung (Gewinn × Ausblick)
 
-Geprüft an den jüngeren 299 Meldungen: Brier nachgeeicht 0.249 gegen gezeigt 0.251 → **übernommen** (die App nutzt ab jetzt die nachgeeichten Werte).
+Geprüft an den jüngeren 299 Meldungen: Brier nachgeeicht 0.250 gegen gezeigt 0.251 → **übernommen** (die App nutzt ab jetzt die nachgeeichten Werte).
 
 ## Prognose-Modell (Langzeit-Quote + Umsatz, auf eigene Meldungen geeicht)
 
-Rollierend geprüft an 121 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.249 gegen gezeigt 0.254, Richtung 50% gegen 49%, besser in 2 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
+Rollierend geprüft an 121 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.251 gegen gezeigt 0.256, Richtung 50% gegen 48%, besser in 2 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
 
 | Merkmal | Gewicht |
 |---|---|
-| Grundwert (Marktlage) | -0.16 |
-| Langzeit-Quote Gewinn × Ausblick | +0.43 |
+| Grundwert (Marktlage) | -0.15 |
+| Langzeit-Quote Gewinn × Ausblick | +0.42 |
 | Umsatz-Überraschung | +0.30 |
 
 | Zeitraum | n | Brier Modell | Brier gezeigt | Richtung Modell | Richtung gezeigt |
 |---|---|---|---|---|---|
 | 2026-11-13 – 2026-11-19 | 55 | 0.246 | 0.254 | 53% | 49% |
 | 2026-11-20 – 2026-11-26 | 32 | 0.247 | 0.245 | 53% | 56% |
-| 2026-11-30 – 2026-12-08 | 34 | 0.257 | 0.264 | 44% | 41% |
+| 2026-11-30 – 2026-12-08 | 34 | 0.263 | 0.269 | 41% | 38% |
