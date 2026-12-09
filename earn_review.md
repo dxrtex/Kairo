@@ -1,21 +1,21 @@
 # Prognose-Bilanz Quartalszahlen
 
-Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhalb 1324 Min., 433 Meldungen); Mitteilung im Mittel 2 Min. danach.
+Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhalb 1324 Min., 435 Meldungen); Mitteilung im Mittel 2 Min. danach.
 
-789 Meldungen mit Kursreaktion (2026-10-27 bis 2026-12-09), davon 599 mit aufgezeichneter Prognose.
+792 Meldungen mit Kursreaktion (2026-10-27 bis 2026-12-09), davon 602 mit aufgezeichneter Prognose.
 
 | Bereich | n | Richtung getroffen | Brier (kleiner = besser) | Münzwurf |
 |---|---|---|---|---|
-| alle | 599 | 51% | 0.255 | 0.250 |
+| alle | 602 | 51% | 0.255 | 0.250 |
 | Stand 2026-10-30 Gewinn+Ausblick | 13 | 46% | 0.261 | 0.250 |
 | Stand 2026-11-03b Asien-Quoten+Ausblick-Quelle | 191 | 48% | 0.269 | 0.250 |
 | Stand 2026-11-03b Asien-Quoten+Ausblick-Quelle · nachgeeicht | 275 | 55% | 0.245 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz | 19 | 37% | 0.287 | 0.250 |
-| Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 99 | 51% | 0.249 | 0.250 |
+| Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 102 | 51% | 0.249 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · nachgeeicht | 2 | 50% | 0.254 | 0.250 |
 | Ausblick gesenkt | 90 | 54% | 0.248 | 0.250 |
-| Ausblick bestätigt | 37 | 46% | 0.270 | 0.250 |
-| Ausblick angehoben | 190 | 49% | 0.266 | 0.250 |
+| Ausblick bestätigt | 38 | 47% | 0.269 | 0.250 |
+| Ausblick angehoben | 192 | 49% | 0.266 | 0.250 |
 | Ausblick keine Meldung | 282 | 53% | 0.248 | 0.250 |
 
 ## Eichung – stimmt die gezeigte Zahl?
@@ -24,8 +24,8 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 |---|---|---|
 | -0%–30% | 11 | 45% |
 | 30%–40% | 122 | 43% |
-| 40%–50% | 174 | 48% |
-| 50%–60% | 208 | 50% |
+| 40%–50% | 176 | 48% |
+| 50%–60% | 209 | 50% |
 | 60%–70% | 61 | 41% |
 | 70%–100% | 23 | 57% |
 
@@ -35,8 +35,8 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 |---|---|---|---|---|
 | deutlich unter Erwartung (< −10 %) | 44% (27) | 45% (11) | 42% (33) | 37% (70) |
 | unter Erwartung (−10 bis −2 %) | 7% (15) | 17% (6) | 70% (20) | 42% (55) |
-| im Rahmen (±2 %) | 37% (19) | 25% (4) | 44% (18) | 48% (46) |
-| über Erwartung (+2 bis +10 %) | 36% (28) | 25% (8) | 48% (64) | 48% (67) |
+| im Rahmen (±2 %) | 37% (19) | 25% (4) | 47% (19) | 48% (46) |
+| über Erwartung (+2 bis +10 %) | 36% (28) | 22% (9) | 49% (65) | 48% (67) |
 | deutlich über Erwartung (> +10 %) | 42% (38) | 45% (22) | 60% (117) | 53% (121) |
 
 ## Vorschläge zur Anpassung
@@ -48,6 +48,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 - ECG 2026-11-03: Kairo 71% steigt, Kurs -29.3% · Gewinn +34% · Ausblick angehoben – „We now expect revenues to be in the range of $5.0 billion to $5.1 billion and EBITDA in the range of $485 million to $495 million.“
 - FSLY 2026-11-04: Kairo 64% steigt, Kurs -26.9% · Gewinn +42% · Ausblick angehoben – „Fastly (FSLY) Reports Record Q3 Revenue and Raises 2026 Guidance“
 - DUOL 2026-11-03: Kairo 36% steigt, Kurs +26.0% · Gewinn -17% · Ausblick bestätigt – „We expect Q4 revenue of $322 million, up 14% over the prior year.“
+- CHWY 2026-12-09: Kairo 47% steigt, Kurs +28.2% · Gewinn +0% · Ausblick angehoben – „Chewy Soars 28% on Third-Quarter Beat and Raised Full-Year Sales Outlook“
 - LASR 2026-11-05: Kairo 51% steigt, Kurs +29.6% · Gewinn +220% · Ausblick keine Meldung
 - APP 2026-11-04: Kairo 55% steigt, Kurs +31.0% · Gewinn +7% · Ausblick angehoben – „AppLovin shares rally as Q3 results top estimates, Q4 outlook beats (APP:NASDAQ)“
 - HIMX 2026-11-05: Kairo 51% steigt, Kurs -26.4% · Gewinn +22% · Ausblick keine Meldung
@@ -59,33 +60,32 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 - STVN 2026-11-03: Kairo 38% steigt, Kurs -28.6% · Gewinn +0% · Ausblick gesenkt – „What Does Stevanato Group (STVN) Investigation Mean After Its Lower GLP 1 Outlook?“
 - MTRN 2026-11-04: Kairo 60% steigt, Kurs -17.7% · Gewinn +2% · Ausblick angehoben – „Pressemitteilung: Ausblick angehoben“
 - CTVA 2026-11-11: Kairo 42% steigt, Kurs -24.3% · Gewinn -40% · Ausblick gesenkt – „Corteva (CTVA) Cuts Guidance And Delays Filing, Is The Reset Now Fully Priced In?“
-- LITE 2026-11-02: Kairo 54% steigt, Kurs -18.6% · Gewinn +8% · Ausblick keine Meldung
 
 ## Warum lagen wir falsch? (automatische Ursachensuche)
 
-95 Fehlprognosen und 504 Vergleichsfälle untersucht.
+95 Fehlprognosen und 507 Vergleichsfälle untersucht.
 
 - Markt: Bei 33% der Fehlprognosen lief der Gesamtmarkt am selben Tag um ≥ 1 % in dieselbe Richtung; bei 18% war die Bewegung über dem Markt kleiner als 3% – dann lag es eher am Markt als an den Zahlen.
-- Vorlauf (20 Handelstage davor): Fehlprognosen Ø -11.6%, getroffene Ø -5.4%.
+- Vorlauf (20 Handelstage davor): Fehlprognosen Ø -11.6%, getroffene Ø -5.5%.
 
 | Grund in den Schlagzeilen danach | bei Fehlprognosen | bei getroffenen | Faktor |
 |---|---|---|---|
-| Ausblick | 35% (33) | 28% | 1.2 |
-| Marge | 14% (13) | 8% | 1.6 |
+| Ausblick | 35% (33) | 29% | 1.2 |
+| Marge | 14% (13) | 8% | 1.7 |
 | Umsatz | 55% (52) | 49% | 1.1 |
 | Nutzer/Kunden | 5% (5) | 1% | 4.4 |
-| Aufträge | 9% (9) | 5% | 1.9 |
-| Kosten | 4% (4) | 8% | 0.6 |
+| Aufträge | 9% (9) | 5% | 1.8 |
+| Kosten | 4% (4) | 7% | 0.6 |
 | Zölle/Politik | 3% (3) | 1% | 4.0 |
 | KI/Rechenzentren | 13% (12) | 12% | 1.1 |
-| Management | 5% (5) | 4% | 1.5 |
-| Rückkauf/Dividende | 2% (2) | 6% | 0.4 |
+| Management | 5% (5) | 4% | 1.4 |
+| Rückkauf/Dividende | 2% (2) | 6% | 0.3 |
 | Analysten | 9% (9) | 8% | 1.2 |
 | Wettbewerb | 1% (1) | 1% | 1.8 |
 | Sondereffekt | 3% (3) | 1% | 4.0 |
 | Übernahme | 1% (1) | 5% | 0.2 |
 
-**Kandidaten für neue Merkmale:** Vorlauf: Fehlprognosen Ø -11.6% gegen -5.4% → „schon eingepreist“ als Merkmal prüfen
+**Kandidaten für neue Merkmale:** Vorlauf: Fehlprognosen Ø -11.6% gegen -5.5% → „schon eingepreist“ als Merkmal prüfen
 
 Beispiele:
 - ECG 2026-11-03: Kairo 71%, Kurs -29.3% (Markt +0.3%) · Gründe: Ausblick, Umsatz – „Everus Construction Group (ECG) Jumped, What Is Driving Attention Now?“
@@ -99,20 +99,20 @@ Beispiele:
 
 ## Automatische Nacheichung (Gewinn × Ausblick)
 
-Geprüft an den jüngeren 300 Meldungen: Brier nachgeeicht 0.251 gegen gezeigt 0.251 → nicht übernommen (nicht genauer).
+Geprüft an den jüngeren 301 Meldungen: Brier nachgeeicht 0.251 gegen gezeigt 0.251 → **übernommen** (die App nutzt ab jetzt die nachgeeichten Werte).
 
 ## Prognose-Modell (Langzeit-Quote + Umsatz, auf eigene Meldungen geeicht)
 
-Rollierend geprüft an 119 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.251 gegen gezeigt 0.255, Richtung 50% gegen 49%, besser in 3 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
+Rollierend geprüft an 122 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.251 gegen gezeigt 0.255, Richtung 50% gegen 49%, besser in 3 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
 
 | Merkmal | Gewicht |
 |---|---|
 | Grundwert (Marktlage) | -0.15 |
 | Langzeit-Quote Gewinn × Ausblick | +0.42 |
-| Umsatz-Überraschung | +0.30 |
+| Umsatz-Überraschung | +0.29 |
 
 | Zeitraum | n | Brier Modell | Brier gezeigt | Richtung Modell | Richtung gezeigt |
 |---|---|---|---|---|---|
 | 2026-11-15 – 2026-11-20 | 53 | 0.246 | 0.249 | 55% | 53% |
 | 2026-11-22 – 2026-11-30 | 36 | 0.254 | 0.257 | 47% | 50% |
-| 2026-12-01 – 2026-12-09 | 30 | 0.256 | 0.261 | 43% | 40% |
+| 2026-12-01 – 2026-12-09 | 33 | 0.256 | 0.260 | 45% | 42% |
