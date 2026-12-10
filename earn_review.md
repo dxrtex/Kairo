@@ -48,7 +48,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 - ECG 2026-11-03: Kairo 71% steigt, Kurs -29.3% · Gewinn +34% · Ausblick angehoben – „We now expect revenues to be in the range of $5.0 billion to $5.1 billion and EBITDA in the range of $485 million to $495 million.“
 - FSLY 2026-11-04: Kairo 64% steigt, Kurs -26.9% · Gewinn +42% · Ausblick angehoben – „Fastly (FSLY) Reports Record Q3 Revenue and Raises 2026 Guidance“
 - DUOL 2026-11-03: Kairo 36% steigt, Kurs +26.0% · Gewinn -17% · Ausblick bestätigt – „We expect Q4 revenue of $322 million, up 14% over the prior year.“
-- CHWY 2026-12-09: Kairo 47% steigt, Kurs +28.2% · Gewinn +0% · Ausblick angehoben – „Chewy Soars 28% on Third-Quarter Beat and Raised Full-Year Sales Outlook“
+- CHWY 2026-12-09: Kairo 47% steigt, Kurs +28.2% · Gewinn +0% · Ausblick angehoben – „Chewy beat sales estimates and raised its outlook in Q3 2026 earnings“
 - LASR 2026-11-05: Kairo 51% steigt, Kurs +29.6% · Gewinn +220% · Ausblick keine Meldung
 - APP 2026-11-04: Kairo 55% steigt, Kurs +31.0% · Gewinn +7% · Ausblick angehoben – „AppLovin shares rally as Q3 results top estimates, Q4 outlook beats (APP:NASDAQ)“
 - HIMX 2026-11-05: Kairo 51% steigt, Kurs -26.4% · Gewinn +22% · Ausblick keine Meldung
