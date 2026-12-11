@@ -1,10 +1,10 @@
 # Papier-Handel S19 / S19-B / S19-C / S20 (echte 4-Stunden-Kerzen, keine echten Orders)
 
-Stand: 2026-12-10 10:25 UTC · Startkapital je Strategie 2,000 € · Regeln exakt nach Nutzer-Vorgabe (Protokoll v1.5; S19-B/-C: v1.7). Kosten: Scalable PRIME+ (ab 250 € Orderwert gebührenfrei, sonst 0,99 €) + halber Spread je Seite.
+Stand: 2026-12-11 11:36 UTC · Startkapital je Strategie 2,000 € · Regeln exakt nach Nutzer-Vorgabe (Protokoll v1.5; S19-B/-C: v1.7). Kosten: Scalable PRIME+ (ab 250 € Orderwert gebührenfrei, sonst 0,99 €) + halber Spread je Seite.
 
 ## S19 Hybride Mean Reversion (Original)
 
-- Start: 2026-10-16 · Handelstage: 38
+- Start: 2026-10-16 · Handelstage: 39
 - Depot: **1,986.27 €** (-0.69%) · größter Rückgang -1.0%
 - Abgeschlossene Trades: 1 · Trefferquote 0% · Ø R -0.73
 - Offen: 0 · warten auf H4-Auslöser: 0
@@ -17,8 +17,6 @@ Letzte Trades:
 
 Letzte Ereignisse:
 
-- 2026-12-02 neue Tagessignale: 0 (wartend gesamt 0)
-- 2026-12-03 Filter: Qualität 841 → Kursdaten 822 → liquide 822 → ≥ 2,5 Std unter EMA20 3 → 3 Tage fallend 2 → Volumen sinkt 1 → schwächer als Branche 1
 - 2026-12-03 neue Tagessignale: 1 (wartend gesamt 1)
 - 2026-12-04 Filter: Qualität 840 → Kursdaten 823 → liquide 823 → ≥ 2,5 Std unter EMA20 1 → 3 Tage fallend 0 → Volumen sinkt 0 → schwächer als Branche 0
 - 2026-12-04 neue Tagessignale: 0 (wartend gesamt 1)
@@ -29,13 +27,15 @@ Letzte Ereignisse:
 - 2026-12-08 neue Tagessignale: 0 (wartend gesamt 0)
 - 2026-12-09 Filter: Qualität 845 → Kursdaten 828 → liquide 828 → ≥ 2,5 Std unter EMA20 0 → 3 Tage fallend 0 → Volumen sinkt 0 → schwächer als Branche 0
 - 2026-12-09 neue Tagessignale: 0 (wartend gesamt 0)
+- 2026-12-10 Filter: Qualität 845 → Kursdaten 828 → liquide 828 → ≥ 2,5 Std unter EMA20 17 → 3 Tage fallend 7 → Volumen sinkt 0 → schwächer als Branche 0
+- 2026-12-10 neue Tagessignale: 0 (wartend gesamt 0)
 
 ## S19-B (Volumen 2 von 3 Tagen)
 
-- Start: 2026-10-16 · Handelstage: 38
+- Start: 2026-10-16 · Handelstage: 39
 - Depot: **2,003.03 €** (+0.15%) · größter Rückgang -1.0%
 - Abgeschlossene Trades: 2 · Trefferquote 50% · Ø R +0.57
-- Offen: 0 · warten auf H4-Auslöser: 0
+- Offen: 0 · warten auf H4-Auslöser: 1
 
 Letzte Trades:
 
@@ -46,8 +46,6 @@ Letzte Trades:
 
 Letzte Ereignisse:
 
-- 2026-12-02 neue Tagessignale: 0 (wartend gesamt 0)
-- 2026-12-03 Filter: Qualität 841 → Kursdaten 822 → liquide 822 → ≥ 2,5 Std unter EMA20 3 → 3 Tage fallend 2 → Volumen sinkt 1 → schwächer als Branche 1
 - 2026-12-03 neue Tagessignale: 1 (wartend gesamt 1)
 - 2026-12-04 Filter: Qualität 840 → Kursdaten 823 → liquide 823 → ≥ 2,5 Std unter EMA20 1 → 3 Tage fallend 0 → Volumen sinkt 0 → schwächer als Branche 0
 - 2026-12-04 neue Tagessignale: 0 (wartend gesamt 1)
@@ -58,17 +56,15 @@ Letzte Ereignisse:
 - 2026-12-08 neue Tagessignale: 0 (wartend gesamt 0)
 - 2026-12-09 Filter: Qualität 845 → Kursdaten 828 → liquide 828 → ≥ 2,5 Std unter EMA20 0 → 3 Tage fallend 0 → Volumen sinkt 0 → schwächer als Branche 0
 - 2026-12-09 neue Tagessignale: 0 (wartend gesamt 0)
+- 2026-12-10 Filter: Qualität 845 → Kursdaten 828 → liquide 828 → ≥ 2,5 Std unter EMA20 17 → 3 Tage fallend 7 → Volumen sinkt 1 → schwächer als Branche 1
+- 2026-12-10 neue Tagessignale: 1 (wartend gesamt 1)
 
 ## S19-C (2,0 Std, Volumen 2 von 3)
 
-- Start: 2026-10-16 · Handelstage: 38
-- Depot: **1,965.04 €** (-1.75%) · größter Rückgang -3.1%
-- Abgeschlossene Trades: 6 · Trefferquote 33% · Ø R -0.21
-- Offen: 1 · warten auf H4-Auslöser: 0
-
-| Titel | Kauf | Einstieg | Stop | Stück |
-|---|---|---|---|---|
-| NOW | 2026-12-08 20:30 | 84.85 | 80.53 | 2 |
+- Start: 2026-10-16 · Handelstage: 39
+- Depot: **1,957.27 €** (-2.14%) · größter Rückgang -3.1%
+- Abgeschlossene Trades: 7 · Trefferquote 29% · Ø R -0.38
+- Offen: 0 · warten auf H4-Auslöser: 9
 
 Letzte Trades:
 
@@ -80,12 +76,10 @@ Letzte Trades:
 | HL | 2026-11-17 | 2026-11-18 | stop | -1.0 | -18.87 |
 | CLH | 2026-11-06 | 2026-11-24 | ziel_ema20 | 1.204 | +16.76 |
 | DT | 2026-11-11 | 2026-11-27 | ziel_ema20 | 0.73 | +15.38 |
+| NOW | 2026-12-08 | 2026-12-10 | stop | -1.0 | -11.08 |
 
 Letzte Ereignisse:
 
-- 2026-12-04 17:30:00 LVS: H4-Auslöser, CRV 1.29 < 2 – kein Trade
-- 2026-12-04 Filter: Qualität 840 → Kursdaten 823 → liquide 823 → ≥ 2,0 Std unter EMA20 5 → 3 Tage fallend 3 → Volumen sinkt 1 → schwächer als Branche 1
-- 2026-12-04 neue Tagessignale: 1 (wartend gesamt 2)
 - 2026-12-07 Filter: Qualität 839 → Kursdaten 822 → liquide 822 → ≥ 2,0 Std unter EMA20 3 → 3 Tage fallend 3 → Volumen sinkt 0 → schwächer als Branche 0
 - 2026-12-07 neue Tagessignale: 0 (wartend gesamt 2)
 - 2026-12-08 17:30:00 CPRT: H4-Auslöser, CRV 0.35 < 2 – kein Trade
@@ -95,19 +89,21 @@ Letzte Ereignisse:
 - 2026-12-08 neue Tagessignale: 0 (wartend gesamt 0)
 - 2026-12-09 Filter: Qualität 844 → Kursdaten 827 → liquide 827 → ≥ 2,0 Std unter EMA20 3 → 3 Tage fallend 2 → Volumen sinkt 0 → schwächer als Branche 0
 - 2026-12-09 neue Tagessignale: 0 (wartend gesamt 0)
+- 2026-12-10 17:30:00 VERKAUF NOW stop @ 80.53 PnL -11.08 €
+- 2026-12-10 Filter: Qualität 845 → Kursdaten 828 → liquide 828 → ≥ 2,0 Std unter EMA20 58 → 3 Tage fallend 26 → Volumen sinkt 9 → schwächer als Branche 9
+- 2026-12-10 neue Tagessignale: 9 (wartend gesamt 9)
 
 ## S20 Trendfolge / VCP
 
-- Start: 2026-10-16 · Handelstage: 38
-- Depot: **2,000.83 €** (+0.04%) · größter Rückgang -5.4%
-- Abgeschlossene Trades: 18 · Trefferquote 44% · Ø R -0.03
-- Offen: 5 · warten auf H4-Auslöser: 57
+- Start: 2026-10-16 · Handelstage: 39
+- Depot: **1,962.71 €** (-1.86%) · größter Rückgang -6.5%
+- Abgeschlossene Trades: 19 · Trefferquote 42% · Ø R -0.08
+- Offen: 4 · warten auf H4-Auslöser: 0
 
 | Titel | Kauf | Einstieg | Stop | Stück |
 |---|---|---|---|---|
 | CCL-B.TO | 2026-11-12 20:30 | 101.5 | 97.57 | 5 |
 | ITX.MC | 2026-12-02 15:00 | 59.5 | 57.72 | 10 |
-| FPE3.DE | 2026-12-02 15:00 | 44.42 | 43.31 | 16 |
 | GTT.PA | 2026-12-02 15:00 | 197 | 190.4 | 1 |
 | ASB.WA | 2026-12-02 16:00 | 157.6 | 141.5 | 4 |
 
@@ -115,7 +111,6 @@ Letzte Trades:
 
 | Titel | Kauf | Verkauf | Grund | R | PnL € |
 |---|---|---|---|---|---|
-| BCVN.SW | 2026-10-22 | 2026-11-05 | stop_gap | 1.782 | +16.68 |
 | ELE.MC | 2026-10-23 | 2026-11-05 | stop_gap | 1.28 | +23.70 |
 | BAER.SW | 2026-11-05 | 2026-11-05 | stop | -1.0 | -19.41 |
 | ADM.L | 2026-10-22 | 2026-11-05 | trail | 1.691 | +34.73 |
@@ -130,10 +125,10 @@ Letzte Trades:
 | TRMK | 2026-11-12 | 2026-11-18 | stop | -1.0 | -12.14 |
 | IAG.TO | 2026-11-10 | 2026-11-19 | stop | -1.0 | -13.55 |
 | VONN.SW | 2026-11-03 | 2026-11-20 | stop | -1.0 | -14.74 |
+| FPE3.DE | 2026-12-02 | 2026-12-10 | stop | -1.0 | -19.93 |
 
 Letzte Ereignisse:
 
-- 2026-12-07 17:30:00 DHR: Auslöser, aber Depot voll
 - 2026-12-07 17:30:00 CHEF: Auslöser, aber Depot voll
 - 2026-12-07 17:30:00 HASI: Auslöser, aber Depot voll
 - 2026-12-07 17:30:00 VMRK: Auslöser, aber Depot voll
@@ -145,11 +140,12 @@ Letzte Ereignisse:
 - 2026-12-07 17:30:00 NSIT: Auslöser, aber Depot voll
 - 2026-12-07 17:30:00 AMT: Auslöser, aber Depot voll
 - 2026-12-07 17:30:00 REG: Auslöser, aber Depot voll
+- 2026-12-10 15:00:00 VERKAUF FPE3.DE stop @ 43.31 PnL -19.93 €
 
 ## MOM5 Momentum Top 5 (monatlich)
 
-- Start: 2026-10-16 · Handelstage: 38
-- Depot: **1,932.10 €** (-3.40%) · größter Rückgang -12.7%
+- Start: 2026-10-16 · Handelstage: 39
+- Depot: **1,895.52 €** (-5.22%) · größter Rückgang -12.7%
 - Abgeschlossene Trades: 4
 - Offen: 5 · warten auf H4-Auslöser: 0
 
@@ -187,8 +183,8 @@ Letzte Ereignisse:
 
 ## MOM10 Momentum Top 10 (monatlich; Holdout nicht bestanden)
 
-- Start: 2026-10-16 · Handelstage: 38
-- Depot: **1,904.99 €** (-4.75%) · größter Rückgang -11.8%
+- Start: 2026-10-16 · Handelstage: 39
+- Depot: **1,875.71 €** (-6.21%) · größter Rückgang -11.8%
 - Abgeschlossene Trades: 10
 - Offen: 7 · warten auf H4-Auslöser: 0
 
@@ -234,8 +230,8 @@ Letzte Ereignisse:
 
 ## DM Dual Momentum SPY/EFA/QQQ → SHY
 
-- Start: 2026-10-16 · Handelstage: 38
-- Depot: **1,960.84 €** (-1.96%) · größter Rückgang -9.3%
+- Start: 2026-10-16 · Handelstage: 39
+- Depot: **1,895.77 €** (-5.21%) · größter Rückgang -9.3%
 - Abgeschlossene Trades: 1
 - Offen: 1 · warten auf H4-Auslöser: 0
 
@@ -260,7 +256,7 @@ Letzte Ereignisse:
 
 ## SP2F S&P 500 2× nur über der 200-Tage-Linie (DBPG.DE, sonst Bargeld)
 
-- Start: 2026-10-23 · Handelstage: 33
+- Start: 2026-10-23 · Handelstage: 34
 - Depot: **1,911.88 €** (-4.41%) · größter Rückgang -5.2%
 - Abgeschlossene Trades: 1
 - Offen: 0 · warten auf H4-Auslöser: 0
@@ -282,18 +278,18 @@ Letzte Ereignisse:
 
 ## KAIRO Scanner-Treffer (Basis-Einstieg)
 
-- Start: 2026-10-15 · Handelstage: 38
-- Depot: **2,003.96 €** (+0.20%) · größter Rückgang -8.4%
-- Abgeschlossene Trades: 9 · Trefferquote 22% · Ø R -0.69
-- Offen: 5 · warten auf H4-Auslöser: 284
+- Start: 2026-10-15 · Handelstage: 39
+- Depot: **2,030.50 €** (+1.52%) · größter Rückgang -8.4%
+- Abgeschlossene Trades: 11 · Trefferquote 36% · Ø R -0.32
+- Offen: 5 · warten auf H4-Auslöser: 293
 
 | Titel | Kauf | Einstieg | Stop | Stück |
 |---|---|---|---|---|
 | GNRC | 2026-11-18 | 188.9 | 179.3 | 2 |
-| SBS | 2026-11-23 | 4.63 | 4.42 | 97 |
-| ZWS | 2026-11-24 | 45.04 | 43.47 | 13 |
 | BGC | 2026-11-24 | 11.17 | 10.82 | 35 |
 | CVSA | 2026-12-02 | 114.3 | 108.5 | 2 |
+| FIG | 2026-12-09 | 17.48 | 16.48 | 21 |
+| AG1.DE | 2026-12-09 | 14.64 | 13.93 | 27 |
 
 Letzte Trades:
 
@@ -308,36 +304,36 @@ Letzte Trades:
 | IFX.DE | 2026-11-19 | 2026-11-20 | stop | -1.0 | -19.17 |
 | KNX | 2026-11-19 | 2026-11-20 | stop | -1.0 | -18.73 |
 | MAN | 2026-11-12 | 2026-12-02 | ema20 | -0.528 | -4.41 |
+| SBS | 2026-11-23 | 2026-12-09 | ema20 | 1.62 | +33.83 |
+| ZWS | 2026-11-24 | 2026-12-09 | ema20 | 0.575 | +15.41 |
 
 Letzte Ereignisse:
 
-- 2026-12-08 AGCO: Treffer gescheitert (neues Tief)
-- 2026-12-08 LPLA: Treffer gescheitert (neues Tief)
-- 2026-12-08 CACC: Treffer gescheitert (neues Tief)
-- 2026-12-08 LINE: Treffer gescheitert (neues Tief)
-- 2026-12-08 MBG.DE: Treffer gescheitert (neues Tief)
-- 2026-12-08 TKA.DE: Treffer gescheitert (neues Tief)
-- 2026-12-08 GBF.DE: Treffer gescheitert (neues Tief)
-- 2026-12-08 PIPR: Treffer gescheitert (neues Tief)
-- 2026-12-08 ALK: Treffer gescheitert (neues Tief)
-- 2026-12-08 VWS.CO: Treffer gescheitert (neues Tief)
-- 2026-12-08 BCC: Treffer gescheitert (neues Tief)
-- 2026-12-08 MC: Treffer gescheitert (neues Tief)
+- 2026-12-09 TWST: Basis-Einstieg, aber Depot voll
+- 2026-12-09 GEF: Treffer gescheitert (neues Tief)
+- 2026-12-09 AGNC: Treffer gescheitert (neues Tief)
+- 2026-12-09 STERV.HE: Treffer gescheitert (neues Tief)
+- 2026-12-09 GNW: Treffer gescheitert (neues Tief)
+- 2026-12-09 PUM.DE: Treffer gescheitert (neues Tief)
+- 2026-12-09 ISRG: Treffer gescheitert (neues Tief)
+- 2026-12-09 COL.MC: Treffer gescheitert (neues Tief)
+- 2026-12-09 A2A.MI: Treffer gescheitert (neues Tief)
+- 2026-12-09 BBOX.L: Treffer gescheitert (neues Tief)
+- 2026-12-09 SCA-B.ST: Treffer gescheitert (neues Tief)
+- 2026-12-09 FUL: Treffer gescheitert (neues Tief)
 
 ## KAIROS Scanner-Treffer, schwache Aktien zuerst
 
-- Start: 2026-10-15 · Handelstage: 38
-- Depot: **20,762.26 €** (+3.81%) · größter Rückgang -5.1%
-- Abgeschlossene Trades: 25 · Trefferquote 28% · Ø R -0.28
-- Offen: 13 · warten auf H4-Auslöser: 275
+- Start: 2026-10-15 · Handelstage: 39
+- Depot: **20,866.50 €** (+4.33%) · größter Rückgang -5.1%
+- Abgeschlossene Trades: 27 · Trefferquote 33% · Ø R -0.16
+- Offen: 14 · warten auf H4-Auslöser: 284
 
 | Titel | Kauf | Einstieg | Stop | Stück |
 |---|---|---|---|---|
 | FNTN.DE | 2026-11-04 | 22.7 | 22.26 | 105 |
 | GNRC | 2026-11-18 | 188.9 | 179.3 | 5 |
 | PSMT | 2026-11-20 | 166.9 | 161.9 | 10 |
-| SBS | 2026-11-23 | 4.63 | 4.42 | 258 |
-| ZWS | 2026-11-24 | 45.04 | 43.47 | 34 |
 | BGC | 2026-11-24 | 11.17 | 10.82 | 156 |
 | HLN | 2026-11-24 | 9.1 | 8.875 | 241 |
 | CHEF | 2026-11-25 | 102.8 | 98.99 | 14 |
@@ -346,13 +342,14 @@ Letzte Ereignisse:
 | CVSA | 2026-12-02 | 114.3 | 108.5 | 9 |
 | CA.PA | 2026-12-02 | 13.78 | 13.57 | 230 |
 | IRTC | 2026-12-04 | 98.21 | 94.29 | 7 |
+| FIG | 2026-12-09 | 17.48 | 16.48 | 55 |
+| AG1.DE | 2026-12-09 | 14.64 | 13.93 | 71 |
+| PTCT | 2026-12-09 | 61.56 | 59.34 | 13 |
 
 Letzte Trades:
 
 | Titel | Kauf | Verkauf | Grund | R | PnL € |
 |---|---|---|---|---|---|
-| WDP.BR | 2026-10-29 | 2026-11-19 | ema20 | 1.686 | +51.98 |
-| IGG.L | 2026-11-13 | 2026-11-19 | stop | -1.0 | -51.55 |
 | LYG | 2026-11-19 | 2026-11-19 | stop | -1.0 | -48.68 |
 | AED.BR | 2026-10-28 | 2026-11-20 | ema20 | 1.814 | +59.66 |
 | PWR | 2026-11-18 | 2026-11-20 | stop | -1.0 | -33.44 |
@@ -366,28 +363,30 @@ Letzte Trades:
 | DXPE | 2026-11-24 | 2026-11-25 | stop | -1.0 | -45.71 |
 | DAN | 2026-12-01 | 2026-12-01 | stop | -1.0 | -46.49 |
 | MAN | 2026-11-12 | 2026-12-02 | ema20 | -0.528 | -9.12 |
+| SBS | 2026-11-23 | 2026-12-09 | ema20 | 1.62 | +89.99 |
+| ZWS | 2026-11-24 | 2026-12-09 | ema20 | 0.575 | +40.30 |
 
 Letzte Ereignisse:
 
-- 2026-12-08 AGCO: Treffer gescheitert (neues Tief)
-- 2026-12-08 LPLA: Treffer gescheitert (neues Tief)
-- 2026-12-08 CACC: Treffer gescheitert (neues Tief)
-- 2026-12-08 LINE: Treffer gescheitert (neues Tief)
-- 2026-12-08 MBG.DE: Treffer gescheitert (neues Tief)
-- 2026-12-08 TKA.DE: Treffer gescheitert (neues Tief)
-- 2026-12-08 GBF.DE: Treffer gescheitert (neues Tief)
-- 2026-12-08 PIPR: Treffer gescheitert (neues Tief)
-- 2026-12-08 ALK: Treffer gescheitert (neues Tief)
-- 2026-12-08 VWS.CO: Treffer gescheitert (neues Tief)
-- 2026-12-08 BCC: Treffer gescheitert (neues Tief)
-- 2026-12-08 MC: Treffer gescheitert (neues Tief)
+- 2026-12-09 TWST: Auslöser, aber zu wenig Cash/Mindestgröße – kein Kauf
+- 2026-12-09 GEF: Treffer gescheitert (neues Tief)
+- 2026-12-09 AGNC: Treffer gescheitert (neues Tief)
+- 2026-12-09 STERV.HE: Treffer gescheitert (neues Tief)
+- 2026-12-09 GNW: Treffer gescheitert (neues Tief)
+- 2026-12-09 PUM.DE: Treffer gescheitert (neues Tief)
+- 2026-12-09 ISRG: Treffer gescheitert (neues Tief)
+- 2026-12-09 COL.MC: Treffer gescheitert (neues Tief)
+- 2026-12-09 A2A.MI: Treffer gescheitert (neues Tief)
+- 2026-12-09 BBOX.L: Treffer gescheitert (neues Tief)
+- 2026-12-09 SCA-B.ST: Treffer gescheitert (neues Tief)
+- 2026-12-09 FUL: Treffer gescheitert (neues Tief)
 
 ## KAIROZ Kairo-Ziel (attraktives Kursziel, halten bis zum Ziel)
 
-- Start: 2026-10-19 · Handelstage: 36
-- Depot: **20,601.93 €** (+3.01%) · größter Rückgang -4.4%
+- Start: 2026-10-19 · Handelstage: 37
+- Depot: **20,690.36 €** (+3.45%) · größter Rückgang -4.4%
 - Abgeschlossene Trades: 1 · Trefferquote 100% · Ø R +0.75
-- Offen: 16 · warten auf H4-Auslöser: 51
+- Offen: 17 · warten auf H4-Auslöser: 48
 
 | Titel | Kauf | Einstieg | Stop | Stück |
 |---|---|---|---|---|
@@ -407,6 +406,7 @@ Letzte Ereignisse:
 | CLH | 2026-12-02 | 295.4 | 206.8 | 3 |
 | AG1.DE | 2026-12-08 | 14.59 | 10.21 | 71 |
 | PTCT | 2026-12-08 | 62.3 | 43.61 | 18 |
+| COTN.SW | 2026-12-09 | 282 | 197.4 | 3 |
 
 Letzte Trades:
 
@@ -416,25 +416,25 @@ Letzte Trades:
 
 Letzte Ereignisse:
 
-- 2026-11-25 STRL: Treffer gescheitert (neues Tief)
-- 2026-11-25 BLSH: Treffer gescheitert (neues Tief)
-- 2026-11-25 TER: Treffer gescheitert (neues Tief)
-- 2026-11-25 SNX: Treffer gescheitert (neues Tief)
-- 2026-12-02 KAUF CLH 3 Stk @ 295.4, Stop 206.8, Risiko 1.5%
-- 2026-12-03 LEA: Treffer gescheitert (neues Tief)
 - 2026-12-03 CRM: Treffer gescheitert (neues Tief)
 - 2026-12-04 COF: Treffer gescheitert (neues Tief)
 - 2026-12-07 OTF: Treffer gescheitert (neues Tief)
 - 2026-12-08 KAUF AG1.DE 71 Stk @ 14.59, Stop 10.21, Risiko 1.5%
 - 2026-12-08 KAUF PTCT 18 Stk @ 62.3, Stop 43.61, Risiko 1.5%
 - 2026-12-08 MBG.DE: Treffer gescheitert (neues Tief)
+- 2026-12-09 KAUF COTN.SW 3 Stk @ 282, Stop 197.4, Risiko 1.5%
+- 2026-12-09 STERV.HE: Treffer gescheitert (neues Tief)
+- 2026-12-09 COL.MC: Treffer gescheitert (neues Tief)
+- 2026-12-09 A2A.MI: Treffer gescheitert (neues Tief)
+- 2026-12-09 BBOX.L: Treffer gescheitert (neues Tief)
+- 2026-12-09 FUL: Treffer gescheitert (neues Tief)
 
 ## KAIROL Kairo lang (Vergleich ohne Kursziel)
 
-- Start: 2026-10-19 · Handelstage: 36
-- Depot: **20,869.10 €** (+4.35%) · größter Rückgang -7.9%
+- Start: 2026-10-19 · Handelstage: 37
+- Depot: **21,051.85 €** (+5.26%) · größter Rückgang -7.9%
 - Abgeschlossene Trades: 3 · Trefferquote 100% · Ø R +0.74
-- Offen: 20 · warten auf H4-Auslöser: 275
+- Offen: 20 · warten auf H4-Auslöser: 288
 
 | Titel | Kauf | Einstieg | Stop | Stück |
 |---|---|---|---|---|
@@ -469,23 +469,23 @@ Letzte Trades:
 
 Letzte Ereignisse:
 
-- 2026-12-08 VG: Treffer gescheitert (neues Tief)
-- 2026-12-08 AGCO: Treffer gescheitert (neues Tief)
-- 2026-12-08 LPLA: Treffer gescheitert (neues Tief)
-- 2026-12-08 CACC: Treffer gescheitert (neues Tief)
-- 2026-12-08 LINE: Treffer gescheitert (neues Tief)
-- 2026-12-08 MBG.DE: Treffer gescheitert (neues Tief)
-- 2026-12-08 TKA.DE: Treffer gescheitert (neues Tief)
-- 2026-12-08 GBF.DE: Treffer gescheitert (neues Tief)
-- 2026-12-08 PIPR: Treffer gescheitert (neues Tief)
-- 2026-12-08 ALK: Treffer gescheitert (neues Tief)
-- 2026-12-08 BCC: Treffer gescheitert (neues Tief)
-- 2026-12-08 MC: Treffer gescheitert (neues Tief)
+- 2026-12-09 ILMN: Basis-Einstieg, aber Depot voll
+- 2026-12-09 GRAL: Basis-Einstieg, aber Depot voll
+- 2026-12-09 TWST: Basis-Einstieg, aber Depot voll
+- 2026-12-09 GEF: Treffer gescheitert (neues Tief)
+- 2026-12-09 STERV.HE: Treffer gescheitert (neues Tief)
+- 2026-12-09 PUM.DE: Treffer gescheitert (neues Tief)
+- 2026-12-09 ISRG: Treffer gescheitert (neues Tief)
+- 2026-12-09 COL.MC: Treffer gescheitert (neues Tief)
+- 2026-12-09 A2A.MI: Treffer gescheitert (neues Tief)
+- 2026-12-09 BBOX.L: Treffer gescheitert (neues Tief)
+- 2026-12-09 SCA-B.ST: Treffer gescheitert (neues Tief)
+- 2026-12-09 FUL: Treffer gescheitert (neues Tief)
 
 ## LF10 Probe-Depot Langfrist-Strategie (Top 10 kaufen, halten bis Platz 20, 10.000 €)
 
-- Start: 2026-11-23 · Handelstage: 12
-- Depot: **11,434.58 €** (+14.35%) · größter Rückgang -6.7%
+- Start: 2026-11-23 · Handelstage: 13
+- Depot: **11,012.35 €** (+10.12%) · größter Rückgang -7.1%
 - Abgeschlossene Trades: 0
 - Offen: 10 · warten auf H4-Auslöser: 0
 
