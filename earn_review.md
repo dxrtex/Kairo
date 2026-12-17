@@ -1,21 +1,21 @@
 # Prognose-Bilanz Quartalszahlen
 
-Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhalb 1324 Min., 444 Meldungen); Mitteilung im Mittel 2 Min. danach.
+Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhalb 1324 Min., 445 Meldungen); Mitteilung im Mittel 2 Min. danach.
 
-803 Meldungen mit Kursreaktion (2026-10-27 bis 2026-12-16), davon 613 mit aufgezeichneter Prognose.
+805 Meldungen mit Kursreaktion (2026-10-27 bis 2026-12-17), davon 615 mit aufgezeichneter Prognose.
 
 | Bereich | n | Richtung getroffen | Brier (kleiner = besser) | Münzwurf |
 |---|---|---|---|---|
-| alle | 613 | 52% | 0.254 | 0.250 |
+| alle | 615 | 52% | 0.254 | 0.250 |
 | Stand 2026-10-30 Gewinn+Ausblick | 13 | 46% | 0.261 | 0.250 |
 | Stand 2026-11-03b Asien-Quoten+Ausblick-Quelle | 191 | 48% | 0.269 | 0.250 |
 | Stand 2026-11-03b Asien-Quoten+Ausblick-Quelle · nachgeeicht | 275 | 55% | 0.245 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz | 19 | 37% | 0.287 | 0.250 |
-| Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 113 | 53% | 0.244 | 0.250 |
+| Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 115 | 54% | 0.242 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · nachgeeicht | 2 | 50% | 0.254 | 0.250 |
-| Ausblick gesenkt | 93 | 56% | 0.244 | 0.250 |
+| Ausblick gesenkt | 94 | 56% | 0.243 | 0.250 |
 | Ausblick bestätigt | 39 | 49% | 0.266 | 0.250 |
-| Ausblick angehoben | 195 | 49% | 0.265 | 0.250 |
+| Ausblick angehoben | 196 | 49% | 0.265 | 0.250 |
 | Ausblick keine Meldung | 286 | 53% | 0.248 | 0.250 |
 
 ## Eichung – stimmt die gezeigte Zahl?
@@ -23,9 +23,9 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Kairo sagte | n | tatsächlich gestiegen |
 |---|---|---|
 | -0%–30% | 11 | 45% |
-| 30%–40% | 126 | 42% |
+| 30%–40% | 127 | 42% |
 | 40%–50% | 179 | 48% |
-| 50%–60% | 213 | 51% |
+| 50%–60% | 214 | 51% |
 | 60%–70% | 61 | 41% |
 | 70%–100% | 23 | 57% |
 
@@ -33,11 +33,11 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 
 | Gewinn | gesenkt | bestätigt | angehoben | keine Meldung |
 |---|---|---|---|---|
-| deutlich unter Erwartung (< −10 %) | 44% (27) | 45% (11) | 42% (33) | 37% (71) |
+| deutlich unter Erwartung (< −10 %) | 43% (28) | 45% (11) | 42% (33) | 37% (71) |
 | unter Erwartung (−10 bis −2 %) | 6% (17) | 14% (7) | 70% (20) | 42% (55) |
 | im Rahmen (±2 %) | 35% (20) | 25% (4) | 47% (19) | 48% (46) |
 | über Erwartung (+2 bis +10 %) | 36% (28) | 22% (9) | 51% (67) | 48% (67) |
-| deutlich über Erwartung (> +10 %) | 42% (38) | 45% (22) | 60% (118) | 53% (124) |
+| deutlich über Erwartung (> +10 %) | 42% (38) | 45% (22) | 61% (119) | 53% (124) |
 
 ## Vorschläge zur Anpassung
 
@@ -63,17 +63,17 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 
 ## Warum lagen wir falsch? (automatische Ursachensuche)
 
-95 Fehlprognosen und 518 Vergleichsfälle untersucht.
+95 Fehlprognosen und 520 Vergleichsfälle untersucht.
 
 - Markt: Bei 33% der Fehlprognosen lief der Gesamtmarkt am selben Tag um ≥ 1 % in dieselbe Richtung; bei 18% war die Bewegung über dem Markt kleiner als 3% – dann lag es eher am Markt als an den Zahlen.
-- Vorlauf (20 Handelstage davor): Fehlprognosen Ø -11.6%, getroffene Ø -5.5%.
+- Vorlauf (20 Handelstage davor): Fehlprognosen Ø -11.6%, getroffene Ø -5.6%.
 
 | Grund in den Schlagzeilen danach | bei Fehlprognosen | bei getroffenen | Faktor |
 |---|---|---|---|
 | Ausblick | 35% (33) | 29% | 1.2 |
 | Marge | 14% (13) | 8% | 1.7 |
 | Umsatz | 55% (52) | 50% | 1.1 |
-| Nutzer/Kunden | 5% (5) | 1% | 4.5 |
+| Nutzer/Kunden | 5% (5) | 1% | 4.6 |
 | Aufträge | 9% (9) | 5% | 1.8 |
 | Kosten | 4% (4) | 8% | 0.6 |
 | Zölle/Politik | 3% (3) | 1% | 4.1 |
@@ -81,11 +81,11 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Management | 5% (5) | 4% | 1.4 |
 | Rückkauf/Dividende | 2% (2) | 6% | 0.3 |
 | Analysten | 9% (9) | 8% | 1.2 |
-| Wettbewerb | 1% (1) | 1% | 1.8 |
+| Wettbewerb | 1% (1) | 1% | 1.4 |
 | Sondereffekt | 3% (3) | 1% | 4.1 |
 | Übernahme | 1% (1) | 5% | 0.2 |
 
-**Kandidaten für neue Merkmale:** Vorlauf: Fehlprognosen Ø -11.6% gegen -5.5% → „schon eingepreist“ als Merkmal prüfen
+**Kandidaten für neue Merkmale:** Vorlauf: Fehlprognosen Ø -11.6% gegen -5.6% → „schon eingepreist“ als Merkmal prüfen
 
 Beispiele:
 - ECG 2026-11-03: Kairo 71%, Kurs -29.3% (Markt +0.3%) · Gründe: Ausblick, Umsatz – „Everus Construction Group (ECG) Jumped, What Is Driving Attention Now?“
@@ -99,20 +99,20 @@ Beispiele:
 
 ## Automatische Nacheichung (Gewinn × Ausblick)
 
-Geprüft an den jüngeren 307 Meldungen: Brier nachgeeicht 0.249 gegen gezeigt 0.249 → nicht übernommen (nicht genauer).
+Geprüft an den jüngeren 308 Meldungen: Brier nachgeeicht 0.249 gegen gezeigt 0.248 → nicht übernommen (nicht genauer).
 
 ## Prognose-Modell (Langzeit-Quote + Umsatz, auf eigene Meldungen geeicht)
 
-Rollierend geprüft an 112 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.247 gegen gezeigt 0.253, Richtung 54% gegen 51%, besser in 3 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
+Rollierend geprüft an 109 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.247 gegen gezeigt 0.251, Richtung 54% gegen 51%, besser in 3 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
 
 | Merkmal | Gewicht |
 |---|---|
 | Grundwert (Marktlage) | -0.15 |
-| Langzeit-Quote Gewinn × Ausblick | +0.46 |
+| Langzeit-Quote Gewinn × Ausblick | +0.47 |
 | Umsatz-Überraschung | +0.33 |
 
 | Zeitraum | n | Brier Modell | Brier gezeigt | Richtung Modell | Richtung gezeigt |
 |---|---|---|---|---|---|
-| 2026-11-17 – 2026-11-24 | 56 | 0.250 | 0.255 | 54% | 54% |
-| 2026-11-25 – 2026-12-04 | 37 | 0.260 | 0.265 | 43% | 41% |
-| 2026-12-08 – 2026-12-16 | 19 | 0.215 | 0.224 | 74% | 63% |
+| 2026-11-18 – 2026-11-25 | 54 | 0.256 | 0.259 | 50% | 50% |
+| 2026-11-26 – 2026-12-08 | 40 | 0.253 | 0.257 | 50% | 48% |
+| 2026-12-09 – 2026-12-17 | 15 | 0.194 | 0.208 | 80% | 67% |
