@@ -2,18 +2,18 @@
 
 Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhalb 1324 Min., 446 Meldungen); Mitteilung im Mittel 2 Min. danach.
 
-805 Meldungen mit Kursreaktion (2026-10-27 bis 2026-12-17), davon 615 mit aufgezeichneter Prognose.
+806 Meldungen mit Kursreaktion (2026-10-27 bis 2026-12-17), davon 616 mit aufgezeichneter Prognose.
 
 | Bereich | n | Richtung getroffen | Brier (kleiner = besser) | Münzwurf |
 |---|---|---|---|---|
-| alle | 615 | 52% | 0.254 | 0.250 |
+| alle | 616 | 52% | 0.254 | 0.250 |
 | Stand 2026-10-30 Gewinn+Ausblick | 13 | 46% | 0.261 | 0.250 |
 | Stand 2026-11-03b Asien-Quoten+Ausblick-Quelle | 191 | 48% | 0.269 | 0.250 |
 | Stand 2026-11-03b Asien-Quoten+Ausblick-Quelle · nachgeeicht | 275 | 55% | 0.245 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz | 19 | 37% | 0.287 | 0.250 |
-| Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 115 | 54% | 0.242 | 0.250 |
+| Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · Modell | 116 | 54% | 0.242 | 0.250 |
 | Stand 2026-11-14 Modell Langzeit-Quote+Umsatz · nachgeeicht | 2 | 50% | 0.254 | 0.250 |
-| Ausblick gesenkt | 94 | 56% | 0.243 | 0.250 |
+| Ausblick gesenkt | 95 | 57% | 0.242 | 0.250 |
 | Ausblick bestätigt | 39 | 49% | 0.266 | 0.250 |
 | Ausblick angehoben | 196 | 49% | 0.265 | 0.250 |
 | Ausblick keine Meldung | 286 | 53% | 0.248 | 0.250 |
@@ -23,7 +23,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Kairo sagte | n | tatsächlich gestiegen |
 |---|---|---|
 | -0%–30% | 11 | 45% |
-| 30%–40% | 127 | 42% |
+| 30%–40% | 128 | 41% |
 | 40%–50% | 179 | 48% |
 | 50%–60% | 214 | 51% |
 | 60%–70% | 61 | 41% |
@@ -36,7 +36,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | deutlich unter Erwartung (< −10 %) | 43% (28) | 45% (11) | 42% (33) | 37% (71) |
 | unter Erwartung (−10 bis −2 %) | 6% (17) | 14% (7) | 70% (20) | 42% (55) |
 | im Rahmen (±2 %) | 35% (20) | 25% (4) | 47% (19) | 48% (46) |
-| über Erwartung (+2 bis +10 %) | 36% (28) | 22% (9) | 51% (67) | 48% (67) |
+| über Erwartung (+2 bis +10 %) | 34% (29) | 22% (9) | 51% (67) | 48% (67) |
 | deutlich über Erwartung (> +10 %) | 42% (38) | 45% (22) | 61% (119) | 53% (124) |
 
 ## Vorschläge zur Anpassung
@@ -63,10 +63,10 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 
 ## Warum lagen wir falsch? (automatische Ursachensuche)
 
-95 Fehlprognosen und 520 Vergleichsfälle untersucht.
+95 Fehlprognosen und 521 Vergleichsfälle untersucht.
 
 - Markt: Bei 33% der Fehlprognosen lief der Gesamtmarkt am selben Tag um ≥ 1 % in dieselbe Richtung; bei 18% war die Bewegung über dem Markt kleiner als 3% – dann lag es eher am Markt als an den Zahlen.
-- Vorlauf (20 Handelstage davor): Fehlprognosen Ø -11.6%, getroffene Ø -5.6%.
+- Vorlauf (20 Handelstage davor): Fehlprognosen Ø -11.6%, getroffene Ø -5.5%.
 
 | Grund in den Schlagzeilen danach | bei Fehlprognosen | bei getroffenen | Faktor |
 |---|---|---|---|
@@ -75,7 +75,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Umsatz | 55% (52) | 50% | 1.1 |
 | Nutzer/Kunden | 5% (5) | 1% | 4.6 |
 | Aufträge | 9% (9) | 5% | 1.8 |
-| Kosten | 4% (4) | 8% | 0.6 |
+| Kosten | 4% (4) | 7% | 0.6 |
 | Zölle/Politik | 3% (3) | 1% | 4.1 |
 | KI/Rechenzentren | 13% (12) | 12% | 1.0 |
 | Management | 5% (5) | 4% | 1.4 |
@@ -85,7 +85,7 @@ Schnelligkeit: erste Zahlen im Mittel 665 Min. nach der Meldezeit (90 % innerhal
 | Sondereffekt | 3% (3) | 1% | 4.1 |
 | Übernahme | 1% (1) | 5% | 0.2 |
 
-**Kandidaten für neue Merkmale:** Vorlauf: Fehlprognosen Ø -11.6% gegen -5.6% → „schon eingepreist“ als Merkmal prüfen
+**Kandidaten für neue Merkmale:** Vorlauf: Fehlprognosen Ø -11.6% gegen -5.5% → „schon eingepreist“ als Merkmal prüfen
 
 Beispiele:
 - ECG 2026-11-03: Kairo 71%, Kurs -29.3% (Markt +0.3%) · Gründe: Ausblick, Umsatz – „Everus Construction Group (ECG) Jumped, What Is Driving Attention Now?“
@@ -103,16 +103,16 @@ Geprüft an den jüngeren 308 Meldungen: Brier nachgeeicht 0.249 gegen gezeigt 0
 
 ## Prognose-Modell (Langzeit-Quote + Umsatz, auf eigene Meldungen geeicht)
 
-Rollierend geprüft an 109 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.247 gegen gezeigt 0.251, Richtung 54% gegen 51%, besser in 3 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
+Rollierend geprüft an 110 jüngeren Meldungen (3 Zeiträume, je nur mit älteren geschätzt): Brier Modell 0.246 gegen gezeigt 0.250, Richtung 55% gegen 52%, besser in 3 von 3 Zeiträumen → **übernommen** (App und Mitteilungen rechnen ab jetzt mit dem Modell).
 
 | Merkmal | Gewicht |
 |---|---|
 | Grundwert (Marktlage) | -0.15 |
 | Langzeit-Quote Gewinn × Ausblick | +0.47 |
-| Umsatz-Überraschung | +0.33 |
+| Umsatz-Überraschung | +0.32 |
 
 | Zeitraum | n | Brier Modell | Brier gezeigt | Richtung Modell | Richtung gezeigt |
 |---|---|---|---|---|---|
 | 2026-11-18 – 2026-11-25 | 54 | 0.256 | 0.259 | 50% | 50% |
 | 2026-11-26 – 2026-12-08 | 40 | 0.253 | 0.257 | 50% | 48% |
-| 2026-12-09 – 2026-12-17 | 15 | 0.194 | 0.208 | 80% | 67% |
+| 2026-12-09 – 2026-12-17 | 16 | 0.194 | 0.204 | 81% | 69% |
