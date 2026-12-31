@@ -2267,6 +2267,7 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 .ss-ks { display: flex; flex-wrap: wrap; margin-top: 14px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
 .ss-k { flex: 1 1 150px; box-shadow: 0 0 0 .5px var(--line); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; } .ss-k span { font-size: 12px; color: var(--muted); } .ss-k b { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; } .ss-k small { font-size: 11.5px; color: var(--muted); }
 /* Steckbrief in 4 Bereichen (31.12.2026) */
+.ss > * { min-width: 0; } .sv .tscroll { max-width: 100%; overflow-x: auto; } .ss .co-ud tbody tr:nth-child(n+6) { display: none; }
 .sv-badge { margin-left: auto; display: flex; flex-direction: column; align-items: center; border: 1px solid var(--line); background: none; color: var(--text); border-radius: 14px; padding: 6px 12px; cursor: pointer; font: inherit; line-height: 1.1; }
 .sv-badge b { font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; } .sv-badge small { font-size: 11px; color: var(--muted); } .sv-badge.up { border-color: color-mix(in srgb, var(--up) 55%, transparent); } .sv-badge.up b { color: var(--up); } .sv-badge.down b { color: var(--down); }
 .sv-nav { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; } .sv-nav button { flex: 1 1 auto; border: 1px solid var(--line); background: none; color: var(--text); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -2279,7 +2280,7 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 .sv-fc > b { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; } .sv-fc > em { font-style: normal; font-size: 12px; font-weight: 650; border-radius: 999px; padding: 2px 8px; background: color-mix(in srgb, currentColor 12%, transparent); font-variant-numeric: tabular-nums; }
 .sv-fc > small { grid-column: 1 / -1; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sv-ln { font-size: 12.5px; color: var(--muted); margin: 8px 2px 4px; font-variant-numeric: tabular-nums; }
-.sv-ts { margin-top: 12px; } .sv-t { font-size: 12.5px; font-variant-numeric: tabular-nums; } .sv-t th, .sv-t td { text-align: right; white-space: nowrap; padding: 6px 9px; } .sv-t th:first-child, .sv-t td:first-child { text-align: left; position: sticky; left: 0; background: var(--card, var(--bg)); }
+.sv-ts { margin-top: 12px; } .sv-t { font-size: 12.5px; font-variant-numeric: tabular-nums; } .sv-t th, .sv-t td { text-align: right; white-space: nowrap; padding: 6px 9px; } .sv-t th:first-child, .sv-t td:first-child { text-align: left; color: var(--muted); }
 .sv-t th.e, .sv-t td.e { background: color-mix(in srgb, var(--text) 5%, transparent); }
 .sv-r { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, .9fr); gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .sv-r > b { font-weight: 650; text-align: right; } .sv-r > em { font-style: normal; color: var(--muted); text-align: right; font-size: 12.5px; } .sv-r > .sv-d { text-align: right; font-size: 12.5px; font-weight: 600; }
@@ -4813,7 +4814,7 @@ function lfEinHtml() { if (!searchIdx) loadSearch(); const L = LF(); if (!L || !
     <p class="en4-note">Stückzahl für ${eur(per)} je Aktie zum aktuellen Kurs. Rang über ${H} = fliegt beim nächsten Tausch raus.</p></div>`; }
 function einHtml() { state.einT = null; if (!anaData) loadAnalysis(); const h = lfEinHtml(); return h || `<div class="empty">${anaData ? "Die Kaufliste erscheint nach dem nächsten großen Scan." : "Lade …"}</div>`; }   // Swing-Einstieg entfernt (24.11.2026)
 // Depot: Abgleich mit dem Strategie-Depot
-function lfDepotHtml() { const L = LF(); if (!L || !L.hold || !searchIdx) return "";
+function lfDepotHtml() { if (STRAT_OFF) return ""; const L = LF(); if (!L || !L.hold || !searchIdx) return "";
   const mine = new Set(depotLive().filter(p => p.t && !p.etf).map(p => String(p.t).toUpperCase()));
   const hold = L.hold.map(x => x.t), have = hold.filter(t => mine.has(t)), miss = hold.filter(t => !mine.has(t));
   const SW = lfSwap(L), sell = [...new Set([...(SW.now ? SW.out : []), ...(L.out || [])])].filter(t => mine.has(t));
@@ -5753,7 +5754,8 @@ const VC_AREA = { f: "Forecast", q: "Qualität", b: "Bewertung" };
 const VC_SCW = new WeakMap();
 function vcScore(o, f) {
   if (!o) return null; if (VC_SCW.has(o)) return VC_SCW.get(o);
-  const R = VC_CRIT.map(([a, l, fn]) => ({ a, l, ok: fn(o, f || {}) })), A = {};
+  const skip = o.fin ? /Cashflow|Operative Marge|Net Cash|ROIC/ : /Eigenkapitalrendite/;
+  const R = VC_CRIT.filter(([, l]) => !skip.test(l)).map(([a, l, fn]) => ({ a, l, ok: fn(o, f || {}) })), A = {};
   for (const x of R) { if (x.ok == null) continue; const s = A[x.a] || (A[x.a] = { y: 0, n: 0 }); s.n++; if (x.ok) s.y++; }
   const full = ["f", "q", "b"].every(a => A[a] && A[a].n >= 2);
   const res = { R, A, t: full ? Math.round(["f", "q", "b"].reduce((s, a) => s + A[a].y / A[a].n, 0) / 3 * 100) : null, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
@@ -5805,7 +5807,7 @@ function sheetHtml(t) {
   const dy = f.dr && f.cp ? f.dr / f.cp : null, dh = r.H > 0 && c > 0 ? c / r.H - 1 : null;
   const k = (l, val, sub, cls) => `<div class="ss-k"><span>${l}</span><b class="${cls || ""}">${val ?? "–"}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
   const pf = (l, x) => x == null ? "" : `<span><em>${l}</em><b class="${x >= 0 ? "up" : "down"}">${sgnPct(x, Math.abs(x) < .1 ? 1 : 0)}</b></span>`;
-  const bn = v => v == null ? "–" : `${v < 0 ? "−" : ""}${fmtCap(Math.abs(v)).replace(" $", "")} ${esc(fc)}`, nm = (v, d = 1) => v == null ? "–" : fmt(v, d), pp = v => v == null ? "–" : pct(v, 1);
+  const bs = v => v == null ? "–" : `${v < 0 ? "−" : ""}${fmtCap(Math.abs(v)).replace(" $", "")}`, bn = v => v == null ? "–" : `${bs(v)} ${esc(fc)}`, nm = (v, d = 1) => v == null ? "–" : fmt(v, d), pp = v => v == null ? "–" : pct(v, 1);
   const top = `<div class="hcard ss-top">
     <div class="ss-h">${cfAv(t)}<div class="ss-id"><h2>${esc(r.n || t)}</h2><div class="sc-tags"><span class="sc-tk">${esc(tkClean(t))}</span>${r.x ? `<span>${esc(r.x)}</span>` : ""}${f.sec || r.sec ? `<span>${esc(f.sec || r.sec)}</span>` : ""}${f.ind ? `<span>${esc(f.ind)}</span>` : ""}</div></div>
       <span class="ss-act">${favBtn(t)}<button class="btn ghost sm" data-ctchart data-${byTicker(t) ? "chartgo" : "ctgo"}="${esc(t)}">Chart &amp; Details</button><button class="ss-x" data-ssclose aria-label="Steckbrief schließen">×</button></span></div>
@@ -5821,12 +5823,13 @@ function sheetHtml(t) {
   // 1 Forecast
   const fpe = o.fpe_ntm || o.fpe, ser = (DV.fpe_ser || []).slice(-61);
   const b1 = `<div class="sv-sub">Analysten</div><div id="ssAn" data-t="${esc(t)}">${coAHtml(t) || `<div class="note" style="margin:0">Keine Analysten-Einstufungen.</div>`}</div>
-    <div class="sv-sub">Umsatz und Gewinn je Aktie</div><div class="sv-fcs">${svCard(`Umsatz ${y0 || "dieses Jahr"}`, o.rev0 != null ? bn(o.rev0) : "–", o.rev0 && o.rev_prev ? o.rev0 / o.rev_prev - 1 : null, o.rev_prev ? bn(o.rev_prev) : "")}
-      ${svCard(`Umsatz ${y1 || "nächstes Jahr"}`, o.rev1 != null ? bn(o.rev1) : "–", o.rev_g1, o.rev0 ? bn(o.rev0) : "")}
+    <div class="sv-sub">Umsatz und Gewinn je Aktie</div><div class="sv-fcs">${svCard(`Umsatz ${y0 || "dieses Jahr"}`, bs(o.rev0), o.rev0 && o.rev_prev ? o.rev0 / o.rev_prev - 1 : null, o.rev_prev ? bs(o.rev_prev) : "")}
+      ${svCard(`Umsatz ${y1 || "nächstes Jahr"}`, bs(o.rev1), o.rev_g1, o.rev0 ? bs(o.rev0) : "")}
       ${svCard(`Gewinn je Aktie ${y0 || "dieses Jahr"}`, nm(o.eps0, 2), o.eps0 != null && o.eps_prev > 0 ? o.eps0 / o.eps_prev - 1 : null, o.eps_prev != null ? fmt(o.eps_prev, 2) : "")}
       ${svCard(`Gewinn je Aktie ${y1 || "nächstes Jahr"}`, nm(o.eps1, 2), o.eps_g1, o.eps0 != null ? fmt(o.eps0, 2) : "")}</div>
     <div class="sv-ln">${[o.n_an ? `${o.n_an} Analysten` : "", o.eps_g1_lo != null && o.eps_g1_hi != null ? `Spanne Gewinn ${sgnPct(o.eps_g1_lo, 0)} bis ${sgnPct(o.eps_g1_hi, 0)}` : "",
       o.eps_rev90 != null ? `Gewinnschätzung in 90 Tagen <b class="${o.eps_rev90 <= -.03 ? "down" : o.eps_rev90 >= .03 ? "up" : ""}">${sgnPct(o.eps_rev90, 1)}</b>` : ""].filter(Boolean).join(" · ")}</div>
+    <div class="sv-ln">Umsatz in ${esc(fc)}, Gewinn je Aktie in ${esc(cur)} · Analysten-Konsens von Yahoo Finance</div>
     ${sheetTable(DV, o)}
     <div class="sv-sub">Forward-KGV der letzten 5 Jahre</div>${svHead()}${svRow("Forward-KGV", "Kurs ÷ erwarteter Gewinn der nächsten 12 Monate", nm(fpe), o.fpe5 ? `Ø 5 J. ${fmt(o.fpe5, 1)}` : "–", svDev(fpe, o.fpe5, 1))}
     ${vcPeChart(ser, o.fpe5, fpe)}${sheetCrit(S, "f")}`;
@@ -5916,7 +5919,7 @@ function searchHtml() {
 }
 
 // ---------- Screener über alle Aktien (Runde 13.11., wie Finviz): frei filtern und sortieren – unabhängig von der Kairo-Regel ----------
-const SCR_PRE = [["", "Alle"], ["hi52", "Nahe 52-W-Hoch"], ["os", "Überverkauft (RSI < 30)"], ["mom", "Starkes Momentum"], ["pull", "Rücksetzer im Aufwärtstrend"], ["earn", "Zahlen in 14 Tagen"], ["ins", "Insider kaufen"], ["k9", SWING_OFF ? "Strategie ab 6/8" : "Kairo ab 9/11"], ["qual", "Qualität günstig"], ["divs", "Dividenden-Stars"], ["grow", "Starkes Wachstum"], ["qv", "Score ab 60"]];
+const SCR_PRE = [["", "Alle"], ["qv", "Score ab 60"], ["hi52", "Nahe 52-W-Hoch"], ["os", "Überverkauft (RSI < 30)"], ...(STRAT_OFF ? [] : [["mom", "Starkes Momentum"]]), ["pull", "Rücksetzer im Aufwärtstrend"], ["earn", "Zahlen in 14 Tagen"], ["ins", "Insider kaufen"], ...(STRAT_OFF ? [] : [["k9", SWING_OFF ? "Strategie ab 6/8" : "Kairo ab 9/11"]]), ["qual", "Qualität günstig"], ["divs", "Dividenden-Stars"], ["grow", "Starkes Wachstum"]];
 const SCR_DEF = ["n", "c", "d1", "m1", "ytd", "hi", "mc", "pe"];   // 24.11.2026: klassische Übersicht wie Profi-Screener   // Standard-Spalten (Übersicht); weitere über „Spalten“
 const SCR_COLS = [["n", "Aktie"], ["c", "Kurs"], ["d1", "1T"], ["d5", "1W"], ["m1", "1M"], ["m3", "3M"], ["ytd", "YTD"], ["hi", "vom Hoch"], ["rsi", "RSI"], ["tr", "Trend"], ["mc", "Börsenwert"], ["pe", "KGV"], ["dy", "Div."], ["sf", "Flocke"], ["spf", "Short %"], ["hpi", "Institut. %"], ["fu", "Fonds"], ["sec", "Sektor"], ["m", "Kairo"],
   ["fpe", "KGV erw."], ["ps", "KUV"], ["pb", "KBV"], ["ev", "EV/EBITDA"], ["rg", "Umsatz +"], ["eg", "Gewinn +"], ["gm", "Bruttomarge"], ["om", "Op. Marge"], ["pm", "Nettomarge"],
@@ -6559,7 +6562,7 @@ function moversHtml() {
     ${vol ? "" : `<div class="mv-head"><span></span><span></span><span>Aktie</span><span>Kurs</span><span>Handelsvolumen</span><span>Börsenwert</span><span>${esc(kn)}</span></div>`}
     ${li || `<p class="muted">${vol ? `Heute keine Aktie mit ≥ ${MV_RV}× Volumen in dieser Auswahl${live ? " (bis jetzt)" : ""}.` : near ? `Keine Aktie mit ≥ ${KM_NEAR}/${KM_TOT} in dieser Auswahl.` : "Keine Daten für diese Auswahl."}</p>`}
     ${more ? `<button class="hlink" data-mvmore style="margin-top:6px">${state.mvMore ? "weniger zeigen" : vol ? "mehr zeigen" : `mehr zeigen (${Math.min(all.length, 30)})`}</button>` : ""}
-    <div class="note" style="margin:8px 0 0">${live ? "Tagsüber nur die größten Werte je Region. " : ""}${vol ? `Heute mindestens ${MV_RV}× so viel gehandelt wie im Schnitt der 20 Tage davor – oft steigen große Anleger ein (Kurs steigt) oder aus (Kurs fällt), etwa nach Zahlen, Übernahme-Gerüchten oder Analystenurteilen. ${live ? "Tagsüber zählt das Volumen bis jetzt – der Wert steigt bis Handelsschluss noch. " : ""}` : down ? "Starke Rücksetzer sind oft die Kandidaten von morgen – x/11 zeigt, wie nah eine Aktie an einem Kairo-Treffer ist." : "Zum Beobachten – gekauft wird nur nach der Strategie am Tauschtermin."} ● = in deinem Depot oder auf der Watchlist.${k === "d1" ? " „× Volumen“ = Handel ggü. dem 20-Tage-Schnitt – hohes Volumen heißt meist echte Nachricht." : ""}</div></div>`;
+    <div class="note" style="margin:8px 0 0">${live ? "Tagsüber nur die größten Werte je Region. " : ""}${vol ? `Heute mindestens ${MV_RV}× so viel gehandelt wie im Schnitt der 20 Tage davor – oft steigen große Anleger ein (Kurs steigt) oder aus (Kurs fällt), etwa nach Zahlen, Übernahme-Gerüchten oder Analystenurteilen. ${live ? "Tagsüber zählt das Volumen bis jetzt – der Wert steigt bis Handelsschluss noch. " : ""}` : down ? (STRAT_OFF ? "Starke Rücksetzer – im Steckbrief siehst du, ob die Aktie jetzt günstig ist." : "Starke Rücksetzer sind oft die Kandidaten von morgen – x/11 zeigt, wie nah eine Aktie an einem Kairo-Treffer ist.") : STRAT_OFF ? "Zur Einordnung – kein Kaufsignal." : "Zum Beobachten – gekauft wird nur nach der Strategie am Tauschtermin."} ● = in deinem Depot oder auf der Watchlist.${k === "d1" ? " „× Volumen“ = Handel ggü. dem 20-Tage-Schnitt – hohes Volumen heißt meist echte Nachricht." : ""}</div></div>`;
 }
 document.addEventListener("click", e => {
   const hr = e.target.closest("[data-hmreg]"); if (hr) { state.hmReg = hr.dataset.hmreg; save(); render(); return; }
@@ -7851,7 +7854,7 @@ function calendarHtml() {
     const n = daysUntil(d), when = n === 0 ? "heute" : n === 1 ? "morgen" : n === -1 ? "gestern" : n < 0 ? `vor ${-n} Tagen` : `in ${n} Tagen`;
     return `<div class="cal-day"><b>${new Date(d + "T12:00:00").toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })}</b><span>${when}</span></div>`;
   };
-  const foot = `<div class="note" style="margin:16px 2px 0">Börsengänge: Nasdaq-IPO-Kalender (Nasdaq und NYSE)${liveKey("fh") ? ", live ergänzt über Finnhub" : ""}; angekündigte ohne festen Termin von Hand. Quartalszahlen und Dividenden: Yahoo Finance (Watchlist-, Depot- und Strategie-Aktien, sofern im Scan). Zinsentscheide, Inflation, Arbeitsmarkt, BIP, Stimmungsindizes, Reden der Notenbank-Chefs und Feiertage weltweit: Wirtschaftskalender (Forex Factory, jeweils 2 Wochen voraus) plus offizielle Termine von Fed, EZB, BoE, BLS und BEA für die nächsten Monate. Dazu die Quartalszahlen der Markt-Schwergewichte (Nvidia, Apple, TSMC, ASML …). Rot umrandet = sehr wichtig. Keine Gewähr – vor wichtigen Entscheidungen bitte gegenprüfen.</div>`;
+  const foot = `<div class="note" style="margin:16px 2px 0">Börsengänge: Nasdaq-IPO-Kalender (Nasdaq und NYSE)${liveKey("fh") ? ", live ergänzt über Finnhub" : ""}; angekündigte ohne festen Termin von Hand. Quartalszahlen und Dividenden: Yahoo Finance (Watchlist- und Depot-Aktien${STRAT_OFF ? "" : " sowie Strategie-Aktien"}, sofern im Scan). Zinsentscheide, Inflation, Arbeitsmarkt, BIP, Stimmungsindizes, Reden der Notenbank-Chefs und Feiertage weltweit: Wirtschaftskalender (Forex Factory, jeweils 2 Wochen voraus) plus offizielle Termine von Fed, EZB, BoE, BLS und BEA für die nächsten Monate. Dazu die Quartalszahlen der Markt-Schwergewichte (Nvidia, Apple, TSMC, ASML …). Rot umrandet = sehr wichtig. Keine Gewähr – vor wichtigen Entscheidungen bitte gegenprüfen.</div>`;
   const byDay = {};
   if (!month) {
     if (!list.length) return head + `<div class="empty">Keine Termine in den nächsten Wochen.</div>`;
@@ -8405,7 +8408,7 @@ function depotHtml0() {
   // ETF-Zeilen gehören in dieselbe Positionsliste wie die Aktien (17.11.2026); übrige Karten bleiben darunter
   const rowCards = cardsA.filter(h => h.includes("dep-row")).join(""), cards = cardsA.filter(h => !h.includes("dep-row")).join("");
   const empty = list.length ? "" : `<div class="card empty-st"><div class="es-ic"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 40h32"/><path d="M13 34V22M21 34V14M29 34V24M37 34V18"/></svg></div><b>Dein Depot ist noch leer</b>
-    <p>Kairo gleicht deine Aktien mit dem Strategie-Depot ab und zeigt Kurs, Entwicklung und Termine.</p>
+    <p>${STRAT_OFF ? "Kairo zeigt Kurs, Entwicklung, Termine und für jede Aktie den Steckbrief mit Score." : "Kairo gleicht deine Aktien mit dem Strategie-Depot ab und zeigt Kurs, Entwicklung und Termine."}</p>
     <p class="es-sub">Oben „Trade erfassen“ oder den Scalable-Export importieren · noch nichts gekauft? <a href="#" data-golong>Scanner → Kaufen</a></p></div>`;
   if (state.depFlash) setTimeout(() => { state.depFlash = null; }, 2500);
   // iPad quer / Desktop (Pro-Runde 13.11.): Positionen links, Depot-Check rechts daneben; am iPhone Reihenfolge wie bisher
@@ -8418,7 +8421,7 @@ function depotHtml0() {
     + (cards.length ? `${groups.length ? `<div class="plan-h" style="margin:18px 2px 8px">Weitere Positionen</div>` : ""}<div class="grid">${cards}</div>` : "")
     + `</div></div>${chk ? `<aside class="dep-side"><div class="pos-hd ana-hd"><b>Analyse</b></div>${chk}</aside>` : ""}</div>`
     + koListHtml(koItems)
-    + `<div class="note" style="margin:16px 2px 0">Dein Depot wird nur auf diesem Gerät gespeichert (nicht im Internet). Kurse vom letzten Scan, Umrechnung in Euro zum Tageskurs${missingFx ? " – für einige Währungen fehlt der Wechselkurs" : ""}. Regel der Strategie: Top 10 nach 12-Monats-Lauf kaufen, behalten bis Platz 20, gleich gewichtet, Tausch im Januar, April, Juli, Oktober, kein Stop. Keine Anlageberatung.</div>`;
+    + `<div class="note" style="margin:16px 2px 0">Dein Depot wird nur auf diesem Gerät gespeichert (nicht im Internet). Kurse vom letzten Scan, Umrechnung in Euro zum Tageskurs${missingFx ? " – für einige Währungen fehlt der Wechselkurs" : ""}.${STRAT_OFF ? "" : " Regel der Strategie: Top 10 nach 12-Monats-Lauf kaufen, behalten bis Platz 20, gleich gewichtet, Tausch im Januar, April, Juli, Oktober, kein Stop."} Keine Anlageberatung.</div>`;
 }
 // Ausgeknockte Turbos: eigene Liste mit Verlust (Einsatz), Ausbuchen oder „doch nicht ausgeknockt“
 // Knock-out im Journal: Verkauf zu 0 € am K.-o.-Tag (Restwert 0 € angenommen) – nur wenn der Kauf im Scalable-Export steht
@@ -9620,7 +9623,7 @@ function journalHtml() {
   const imp = `<label class="btn${tx.length ? " ghost" : ""}" style="cursor:pointer">${tx.length ? "Scalable-Abgleich (CSV)" : "Scalable-Export importieren"}<input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" id="jrCsv" hidden></label>`;
   const head = `<div class="section-title"><span>Journal · deine Trades</span><span>${tx.length ? tx.length + " Transaktionen" : ""}</span></div>`;
   if (!tx.length) return head + `<div class="card jempty"><div class="jicon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="11" y="7" width="26" height="34" rx="4"/><path d="M17 16h14M17 23h14M17 30h8"/></svg></div><b>Dein Trading-Journal</b>
-      <p>Jeder Kauf und Verkauf, den du erfasst, landet hier – mit Ergebnis nach Gebühren und Trefferquote – auch die Käufe und Verkäufe beim Tausch der Strategie. Ältere Trades holst du per Scalable-Export (Web → Transaktionen → Export).</p>
+      <p>Jeder Kauf und Verkauf, den du erfasst, landet hier – mit Ergebnis nach Gebühren und Trefferquote${STRAT_OFF ? "" : " – auch die Käufe und Verkäufe beim Tausch der Strategie"}. Ältere Trades holst du per Scalable-Export (Web → Transaktionen → Export).</p>
       <div class="row-actions" style="justify-content:center"><button class="btn" data-qt="">Trade erfassen</button>${imp.replace('class="btn"', 'class="btn ghost"')}</div>${depotMsg ? `<div class="tip tone-gray" style="margin-top:14px;text-align:left">${depotMsg}</div>` : ""}
       <div class="note">Die Datei bleibt auf diesem Gerät – nichts wird hochgeladen. Positionen im Depot werden dabei ebenfalls aktualisiert.</div></div>`;
   const m = journalModel(tx), per = state.jPer || "all", cut = jCut(per);
@@ -10231,7 +10234,7 @@ const TOUR = [
     [["1 · Auswahl", "kaufen aus den 10 US-Aktien mit dem stärksten 12-Monats-Lauf (ohne letzten Monat), halten bis Platz 20"], ["2 · Gleich gewichtet", "jede Aktie mit gleichem Betrag, ohne Stop, ohne Hebel"], ["3 · Tausch", "alle 3 Monate (Jan/Apr/Jul/Okt) – dazwischen nichts tun"]]],
   ["go", "So fängst du an", "Der Welt-ETF ist dein Fundament (70–80 %), das Strategie-Depot der Renditetreiber (20–30 %).",
     [["ETF", "Sparplan – die Ampel sagt, wann Extra-Geld lohnt"], ["Langfrist", "Betrag eintragen, 10 Aktien kaufen, am Termin tauschen"],
-     ["Depot", "Positionen eintragen – Kairo gleicht mit dem Strategie-Depot ab"], ["Mitteilungen", "Erinnerung zum Tausch und ETF-Ampel aufs Handy"]]]];
+     ["Depot", STRAT_OFF ? "Positionen eintragen – Kurs, Entwicklung und Steckbrief je Aktie" : "Positionen eintragen – Kairo gleicht mit dem Strategie-Depot ab"], ["Mitteilungen", STRAT_OFF ? "Kursalarme und ETF-Ampel aufs Handy" : "Erinnerung zum Tausch und ETF-Ampel aufs Handy"]]]];
 function tourHtml(i) {
   // Rundgang im Kairo-Stil (17.11.2026 „veraltet“): ruhige Karte, Liste statt Kacheln, schlanker Fortschritt, „Überspringen“ als Textknopf
   const [ic, t, x, rows] = TOUR[i], last = i === TOUR.length - 1;
@@ -12639,9 +12642,9 @@ const CFG_LABELS = { universe: "Universum (2.1)", correction: "Korrektur (2.2)",
 // Die Abschnitte bleiben unverändert (settingsHtml) – hier werden sie nach ihrer Überschrift den Gruppen zugeordnet und ein-/ausgeblendet.
 const SET_GROUPS = [
   ["check", "Selbstprüfung", "alle Datenquellen auf einen Blick prüfen", ["Selbstprüfung"], '<path d="M12 3l7.5 3v5.5c0 4.4-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5.1-7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.4-4.6"/>'],
-  ["trade", "Strategie", "Aufteilung, Betrag, TradingView", ["Strategie"], '<path d="M4 19V5M4 19h16"/><path d="m7 14 4-4 3 3 5-6"/>'],
+  ["trade", STRAT_OFF ? "Plan & Apps" : "Strategie", STRAT_OFF ? "ETF-Plan, Betrag, TradingView" : "Aufteilung, Betrag, TradingView", ["Strategie"], '<path d="M4 19V5M4 19h16"/><path d="m7 14 4-4 3 3 5-6"/>'],
   ["live", "Kursdienst & Live-Kurse", "Live-Kurse, Intraday, Abgleich", ["Live-Kurse"], '<path d="M3 12h4l3-7 4 14 3-7h4"/>'],
-  ["push", "Mitteilungen", "Tausch, Kursalarme, ETF aufs Gerät", ["Mitteilungen"], '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'],
+  ["push", "Mitteilungen", STRAT_OFF ? "Kursalarme, ETF-Ampel aufs Gerät" : "Tausch, Kursalarme, ETF aufs Gerät", ["Mitteilungen"], '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'],
   ["data", "Daten & Sicherung", "Watchlist, Backup, Geräte-Abgleich", ["Watchlist", "Daten & Backup"], '<ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6M5 12v6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-6"/>'],
   ["look", "Darstellung", "Name, Design, Textgröße", ["Persönlich"], '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M12 3.5a8.5 8.5 0 0 1 0 17"/>'],
   ["help", "Hilfe & Begriffe", "Begriffe A–Z, Feedback, Forschung", ["Hilfe & Feedback", "Begriffe A–Z", "Forschung & Live-Bilanz"], '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 16.6v.1"/>'],

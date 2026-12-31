@@ -21,6 +21,9 @@ _OWNER, _, _NAME = os.environ.get("GITHUB_REPOSITORY", "dxrtex/Kairo").partition
 APP = f"https://{_OWNER.lower()}.github.io/{_NAME}/"
 
 
+
+STRAT_OFF = True   # Momentum-Strategie (Top 10, Tausch alle 3 Monate) aus der App entfernt – wie STRAT_OFF in site/index.html
+
 def _num(x) -> str:
     return "–" if x is None else f"{x:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
@@ -583,8 +586,8 @@ def run(today_iso: str | None = None) -> dict:
     except Exception as exc:
         print(f"Insider-Mitteilung: Fehler {exc!r}")
         ins_msg = []
-    try:
-        lf_msg = langfrist_message(today, sent)
+    try:                                 # 31.12.2026 (Jonny): Momentum-Strategie aus der App – keine Tausch-Erinnerungen mehr
+        lf_msg = [] if STRAT_OFF else langfrist_message(today, sent)
     except Exception as exc:
         print(f"Langfrist-Mitteilung: Fehler {exc!r}")
         lf_msg = []
