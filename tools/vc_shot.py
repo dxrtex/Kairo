@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.splitdetail import bucket  # noqa: E402
 from backend.valuecheck import combine, slim  # noqa: E402
+sys.path.insert(0, str(ROOT / 'tools'))
+from app_smoke import GATE  # noqa: E402
 
 SITE, OUT = ROOT / "site", ROOT / "shots"
 
@@ -43,6 +45,8 @@ async def shots(url: str) -> list[str]:
         b = await p.chromium.launch()
         for name, vp, light in (("ipad", {"width": 1180, "height": 820}, False), ("iphone", {"width": 390, "height": 844}, False), ("ipad-hell", {"width": 1180, "height": 820}, True)):
             ctx = await b.new_context(viewport=vp, device_scale_factor=2)
+            await ctx.add_init_script(f"try{{localStorage.setItem('kairo-gate','{GATE}')}}catch(e){{}}")   # wie im App-Test
+            await ctx.add_init_script("try{const k='reversal-finder-v1';const p=JSON.parse(localStorage.getItem(k)||'{}');p.tourDone=1;localStorage.setItem(k,JSON.stringify(p))}catch(e){}")
             pg = await ctx.new_page()
             pg.on("pageerror", lambda e: errs.append(f"{name}: {e}"))
             await pg.goto(f"{url}?nosplash=1&sec=scanner")
