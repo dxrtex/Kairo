@@ -304,13 +304,16 @@ def derive(sec: dict | None, yh: dict) -> dict:
     # Bewertung
     fpe = yh.get("fpe")
     out["fpe"] = round(fpe, 2) if fpe and 0 < fpe < 500 else None
+    # eigenes Forward-KGV auf die nächsten 12 Monate (gleiche Basis wie die Nachbildung des 5-/10-Jahres-Schnitts)
+    px, e4n = yh.get("px"), est.get("eps_next4")
+    out["fpe_ntm"] = round(px / e4n, 2) if px and e4n and e4n > 0 and px / e4n < 500 else None
     q, e4 = yh.get("q") or [], est.get("eps_next4")
     for yrs in (5, 10):
         h = fwd_pe_history(yh.get("pxm"), q, e4, yrs)
         if h:
             out[f"fpe{yrs}"] = h["avg"]
-    if out["fpe"] and out.get("fpe5"):
-        out["fpe_vs5"] = round(out["fpe"] / out["fpe5"] - 1, 4)
+    if out["fpe_ntm"] and out.get("fpe5"):
+        out["fpe_vs5"] = round(out["fpe_ntm"] / out["fpe5"] - 1, 4)
     fcf = T["ocf"] - (T.get("capex") or 0) if T.get("ocf") is not None else None
     fcf_s = fcf - (T.get("sbc") or 0) if fcf is not None else None
     out["fcf"], out["fcf_sbc"] = _r(fcf), _r(fcf_s)
@@ -346,6 +349,8 @@ def derive(sec: dict | None, yh: dict) -> dict:
 def flags(o: dict, yh: dict) -> list:
     """Plausibilitätsprüfung: auffällige Werte werden markiert statt stillschweigend übernommen."""
     f = []
+    if o.get("fpe") and o.get("fpe_ntm") and abs(o["fpe"] / o["fpe_ntm"] - 1) > .25:
+        f.append("forward_kgv_yahoo_abweichung")
     if o.get("om") is not None and not -1 <= o["om"] <= 1:
         f.append("om_unplausibel")
     ysh = yh.get("y_fcf")                    # Gegenprobe: freier Cashflow SEC ↔ Yahoo
@@ -404,7 +409,7 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
     import yfinance as yf
     tk = yf.Ticker(t)
     info = tk.get_info() or {}
-    yh: dict = {"cur": info.get("currency"), "mc": _num(info.get("marketCap")), "fpe": _num(info.get("forwardPE")),
+    yh: dict = {"cur": info.get("currency"), "mc": _num(info.get("marketCap")), "fpe": _num(info.get("forwardPE")), "px": _num(info.get("currentPrice")),
                 "pb": _num(info.get("priceToBook")), "sec": info.get("sector"), "ind": info.get("industry")}
     ind = str(info.get("industry") or "").lower()
     yh["fin"] = info.get("sector") == "Financial Services" and any(w in ind for w in FIN_IND)
@@ -424,9 +429,11 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         est["eps0"], est["eps1"] = _num(r0["avg"]) if r0 is not None else None, _num(r1["avg"]) if r1 is not None else None
         est["n"] = int(_num(r1["numberOfAnalysts"]) or 0) if r1 is not None else None
         est["eps_prev"] = _num(r0["yearAgoEps"]) if r0 is not None and "yearAgoEps" in r0.index else None
-        q0, q1 = _est_row(ee, "0q"), _est_row(ee, "+1q")
-        if q0 is not None and q1 is not None and est.get("eps1") is not None:   # nächste 4 Quartale ≈ 2 Quartale + halbes Folgejahr
-            est["eps_next4"] = (_num(q0["avg"]) or 0) + (_num(q1["avg"]) or 0) + est["eps1"] / 2
+        # Gewinn der nächsten 12 Monate: laufendes und nächstes Geschäftsjahr nach Restlaufzeit gewichtet (übliche Methode der Terminals)
+        nfy = _num(info.get("nextFiscalYearEnd"))
+        if nfy and est.get("eps0") is not None and est.get("eps1") is not None:
+            f = min(max((nfy - time.time()) / (365.25 * 86400), 0.0), 1.0)
+            est["eps_next4"] = f * est["eps0"] + (1 - f) * est["eps1"]
     except Exception:
         pass
     try:
@@ -488,7 +495,8 @@ def _yrow(df, keys):
 
 
 def yahoo_stmt(tk) -> dict | None:
-    qi, qc, qb = tk.quarterly_income_stmt, tk.quarterly_cashflow, tk.quarterly_balance_sheet
+    # freq="quarterly" liefert die Zeilen als „TotalRevenue“ (wie die Jahrestabellen); .quarterly_income_stmt hätte „Total Revenue“
+    qi, qc, qb = tk.get_income_stmt(freq="quarterly"), tk.get_cashflow(freq="quarterly"), tk.get_balance_sheet(freq="quarterly")
     ai, ac, ab = tk.get_income_stmt(), tk.get_cashflow(), tk.get_balance_sheet()
     T = {}
     for k, keys in Y_ROWS.items():
