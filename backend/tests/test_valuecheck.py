@@ -96,3 +96,10 @@ def test_veraltete_sec_jahreszahlen_durch_yahoo_quartale_ersetzt():
     ys = {"src": "Yahoo", "ttm_end": "2025-09-30", "ttm": {"rev": 1200.0, "oi": 240.0}, "bal": {}}
     o = V.derive(sec, {"mc": 1000.0, "stmt": ys})
     assert o["src"] == "Yahoo" and o["om"] == 0.2
+
+
+def test_schlank_fuer_die_app():
+    vc = {"generated": "2026-12-31", "med": {"sec:Technology": {"fpe": 20}},
+          "by": {"AAA": {"fpe": 20.0, "om": None, "hist": {"y": ["2025"]}, "fpe_log": [["2026-12-31", 20.0]], "flags": ["x"], "yahoo_fill": []}}}
+    s, d = V.slim(vc)
+    assert s["by"]["AAA"] == {"fpe": 20.0, "fl": ["x"]} and d["AAA"]["hist"] == {"y": ["2025"]} and s["med"]

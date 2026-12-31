@@ -76,6 +76,9 @@ jobs:
       - name: Finanzen über Jahre dazulegen (Branch kairo-fin, fehlt er, zeigt die App Kennzahlen je Aktie)
         run: |
           if git fetch -q origin kairo-fin 2>/dev/null && git show origin/kairo-fin:fin.json > /tmp/fin.json 2>/dev/null; then mkdir -p site/data && mv /tmp/fin.json site/data/fin.json && ls -la site/data/fin.json; else echo "noch keine Finanzen"; fi
+      - name: Bewertung & Qualität dazulegen (Branch kairo-vc, fehlt er, zeigt die App diese Karte nicht)
+        run: |
+          if git fetch -q origin kairo-vc 2>/dev/null && git show origin/kairo-vc:vc.json > /tmp/vc.json 2>/dev/null; then mkdir -p site/data && mv /tmp/vc.json site/data/vc.json && ls -la site/data/vc.json; else echo "noch keine Bewertungsdaten"; fi
       - name: Fundamentaldaten für schnelles Laden aufteilen (schlanke fund.json + Details je Aktie in data/co)
         run: python -m backend.splitdetail site/data
       - name: Kairo-Signale je Aktie dazulegen (Branch kairo-sig, fehlt er, zeigt der Chart keine früheren Signale)

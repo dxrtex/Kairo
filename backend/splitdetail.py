@@ -63,6 +63,13 @@ def main(argv=None) -> int:
         print("fund.json ist schon aufgeteilt")
         return 0
     slim, det = split(fund, fin)
+    vp = d / "vc.json"                                 # Bewertung & Qualität (31.12.2026): Verläufe in die Detaildateien, Werte schlank
+    if vp.exists():
+        from .valuecheck import slim as vc_slim
+        vs, vd = vc_slim(json.loads(vp.read_text()))
+        for t, x in vd.items():
+            det.setdefault(bucket(t), {}).setdefault(t, {})["vc"] = x
+        vp.write_text(json.dumps(vs, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
     out = d / "co"
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.json"):

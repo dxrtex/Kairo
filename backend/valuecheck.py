@@ -585,6 +585,24 @@ def combine(parts: list[Path], prev: Path | None) -> dict:
     return {"generated": time.strftime("%Y-%m-%d"), "n": len(by), "med": med, "by": by}
 
 
+DETAIL = ("hist", "fpe_log", "flags", "yahoo_fill", "stmt_err")
+
+
+def slim(vc: dict) -> tuple[dict, dict]:
+    """Für die App: kleine vc.json (nur Werte für Screener und Karte) + Details je Aktie (Verläufe) für die Detaildateien."""
+    by, det = {}, {}
+    for t, o in (vc.get("by") or {}).items():
+        by[t] = {k: v for k, v in o.items() if k not in DETAIL and v is not None and v != []}
+        if o.get("flags"):
+            by[t]["fl"] = o["flags"]
+        if o.get("yahoo_fill"):
+            by[t]["yf"] = o["yahoo_fill"]
+        d = {k: o[k] for k in ("hist", "fpe_log") if o.get(k)}
+        if d:
+            det[t] = d
+    return {"generated": vc.get("generated"), "n": len(by), "med": vc.get("med", {}), "by": by}, det
+
+
 def main(argv=None) -> int:
     from .earnfast import ciks
     ap = argparse.ArgumentParser()
@@ -605,8 +623,8 @@ def main(argv=None) -> int:
     if a.tickers:
         ts = a.tickers.split(",")
     else:
-        uni = json.loads((ROOT / "site" / "data" / "fund.json").read_text()).get("by", {}) if (ROOT / "site" / "data" / "fund.json").exists() else {}
-        ts = sorted(uni or cm)[a.shard::a.shards]
+        from .universe import load as load_universe          # dieselben Aktien wie Screener und Fundamentaldaten (ab 2 Mrd. USD)
+        ts = sorted(set(load_universe()["ticker"]))[a.shard::a.shards]
     out, t0 = {}, time.time()
     for i, t in enumerate(ts):
         for attempt in range(3):

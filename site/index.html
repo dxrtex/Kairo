@@ -2243,6 +2243,14 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 .co-tabs button:hover { color: var(--text); } .co-tabs button.on { color: var(--text); font-weight: 600; } .co-tabs button.on::before { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent, #0a84ff); }
 .co-tabs button.has::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 5px; border-radius: 50%; background: var(--accent, #0a84ff); vertical-align: 2px; }
 .co-body { font-variant-numeric: tabular-nums; } .co-note { margin-top: 8px; font-size: 12px; color: var(--muted); } .co-empty { padding: 10px 0; color: var(--muted); font-size: 13px; }
+.vc-k { columns: 300px; column-gap: 28px; } .vc-g { break-inside: avoid; margin-bottom: 12px; }
+.vc-r { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 2px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.vc-r > span { color: var(--muted); } .vc-r > b { font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
+.vc-r > em { grid-column: 1 / -1; font-style: normal; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.vc-r > em small { font-size: 12px; } .vc-sp { width: 60px; height: 18px; flex: none; }
+.vc-warn { margin: 6px 0 0; font-size: 12.5px; display: grid; gap: 4px; } .vc-warn div { display: flex; gap: 6px; align-items: baseline; }
+.vc-src { margin-top: 10px; font-size: 12px; color: var(--muted); } .vc-how { margin-top: 6px; font-size: 12.5px; } .vc-how summary { cursor: pointer; color: var(--muted); }
+.vc-how ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; color: var(--muted); } .vc-how b { color: var(--text); font-weight: 600; }
 .co-k { columns: 210px; column-gap: 28px; } .co-kg { break-inside: avoid; margin-bottom: 10px; }
 .co-kh { font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 0 2px; } .co-kr { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
 .co-kr span { color: var(--muted); } .co-kr b { font-weight: 600; }
@@ -5671,18 +5679,24 @@ function searchHtml() {
 }
 
 // ---------- Screener über alle Aktien (Runde 13.11., wie Finviz): frei filtern und sortieren – unabhängig von der Kairo-Regel ----------
-const SCR_PRE = [["", "Alle"], ["hi52", "Nahe 52-W-Hoch"], ["os", "Überverkauft (RSI < 30)"], ["mom", "Starkes Momentum"], ["pull", "Rücksetzer im Aufwärtstrend"], ["earn", "Zahlen in 14 Tagen"], ["ins", "Insider kaufen"], ["k9", SWING_OFF ? "Strategie ab 6/8" : "Kairo ab 9/11"], ["qual", "Qualität günstig"], ["divs", "Dividenden-Stars"], ["grow", "Starkes Wachstum"]];
+const SCR_PRE = [["", "Alle"], ["hi52", "Nahe 52-W-Hoch"], ["os", "Überverkauft (RSI < 30)"], ["mom", "Starkes Momentum"], ["pull", "Rücksetzer im Aufwärtstrend"], ["earn", "Zahlen in 14 Tagen"], ["ins", "Insider kaufen"], ["k9", SWING_OFF ? "Strategie ab 6/8" : "Kairo ab 9/11"], ["qual", "Qualität günstig"], ["divs", "Dividenden-Stars"], ["grow", "Starkes Wachstum"], ["qv", "Wachstum + unter 5-J.-KGV + Net Cash"]];
 const SCR_DEF = ["n", "c", "d1", "m1", "ytd", "hi", "mc", "pe"];   // 24.11.2026: klassische Übersicht wie Profi-Screener   // Standard-Spalten (Übersicht); weitere über „Spalten“
 const SCR_COLS = [["n", "Aktie"], ["c", "Kurs"], ["d1", "1T"], ["d5", "1W"], ["m1", "1M"], ["m3", "3M"], ["ytd", "YTD"], ["hi", "vom Hoch"], ["rsi", "RSI"], ["tr", "Trend"], ["mc", "Börsenwert"], ["pe", "KGV"], ["dy", "Div."], ["sf", "Flocke"], ["spf", "Short %"], ["hpi", "Institut. %"], ["fu", "Fonds"], ["sec", "Sektor"], ["m", "Kairo"],
   ["fpe", "KGV erw."], ["ps", "KUV"], ["pb", "KBV"], ["ev", "EV/EBITDA"], ["rg", "Umsatz +"], ["eg", "Gewinn +"], ["gm", "Bruttomarge"], ["om", "Op. Marge"], ["pm", "Nettomarge"],
   ["roe", "EK-Rendite"], ["rev", "Umsatz"], ["fcf", "Free Cashflow"], ["de", "Schulden/EK"], ["cr", "Liquidität"], ["beta", "Beta"], ["up", "Kursziel"], ["rm", "Analysten"],
-  ["peg", "PEG"], ["pcf", "KCV"], ["pr", "Ausschüttung"], ["w52", "52 W"], ["e50", "vs EMA 50"]];
+  ["peg", "PEG"], ["pcf", "KCV"], ["pr", "Ausschüttung"], ["w52", "52 W"], ["e50", "vs EMA 50"],
+  // Bewertung & Qualität (31.12.2026, vc.json): Konsens, Forward-KGV gegen 5-J.-Schnitt, SEC-Kennzahlen der letzten 12 Monate
+  ["v_rg1", "Umsatz n. J."], ["v_eg1", "Gewinn n. J."], ["v_r90", "Schätzung 90 T."], ["v_fpe", "Fwd-KGV 12 M."], ["v_vs5", "vs 5-J.-Schnitt"],
+  ["v_pfcf", "Kurs/FCF"], ["v_eve", "EV/EBITDA 12 M."], ["v_peg", "PEG (Konsens)"], ["v_om", "Op. Marge 12 M."], ["v_roic", "ROIC"], ["v_nc", "Net Cash"], ["v_sh3", "Aktien 3 J."]];
 // Freie Min/Max-Filter wie im Profi-Terminal (18.11.2026): [Schlüssel, Name, Faktor für die Anzeige-Einheit, Einheit]
 const SCR_MM = [["Bewertung", [["pe", "KGV", 1], ["fpe", "KGV erw.", 1], ["ps", "KUV", 1], ["pb", "KBV", 1], ["pcf", "KCV", 1], ["ev", "EV/EBITDA", 1], ["peg", "PEG", 1]]],
   ["Dividende", [["dy", "Div.-Rendite", 100, "%"], ["pr", "Ausschüttung", 100, "%"]]],
   ["Margen & Wachstum", [["gm", "Bruttomarge", 100, "%"], ["om", "Op. Marge", 100, "%"], ["pm", "Nettomarge", 100, "%"], ["roe", "EK-Rendite", 100, "%"], ["rg", "Umsatz +", 100, "%"], ["eg", "Gewinn +", 100, "%"]]],
   ["Bilanz & Risiko", [["de", "Schulden/EK", .01], ["cr", "Liquidität", 1], ["beta", "Beta", 1]]],
   ["Größe & Kurs", [["mc", "Börsenwert", 1e-9, "Mrd. $"], ["c", "Kurs", 1]]],
+  ["Bewertung & Qualität", [["v_rg1", "Umsatz nächstes Jahr", 100, "%"], ["v_eg1", "Gewinn nächstes Jahr", 100, "%"], ["v_r90", "Gewinnschätzung 90 Tage", 100, "%"],
+    ["v_fpe", "Forward-KGV 12 Monate", 1], ["v_vs5", "Forward-KGV vs 5-J.-Schnitt", 100, "%"], ["v_pfcf", "Kurs / freier Cashflow", 1], ["v_eve", "EV/EBITDA 12 Monate", 1],
+    ["v_peg", "PEG (Konsens)", 1], ["v_om", "Operative Marge 12 Monate", 100, "%"], ["v_roic", "ROIC", 100, "%"], ["v_nc", "Net Cash", 1e-9, "Mrd."], ["v_sh3", "Aktienanzahl 3 Jahre", 100, "%"]]],
   ["Technik", [["rsi", "RSI 14", 1], ["hi", "vom Hoch", 100, "%"], ["w52", "52 Wochen", 100, "%"], ["e50", "vs EMA 50", 100, "%"], ["d1", "Heute", 100, "%"], ["m3", "3 Monate", 100, "%"]]]];
 const SCR_MMD = Object.fromEntries(SCR_MM.flatMap(([, l]) => l.map(x => [x[0], x])));
 const scrMm = (F, r) => Object.entries(F).every(([k, v]) => { if (!k.startsWith("mm_") || !v) return true; const d = SCR_MMD[k.slice(3)]; if (!d) return true;
@@ -5691,12 +5705,16 @@ const scrMm = (F, r) => Object.entries(F).every(([k, v]) => { if (!k.startsWith(
 // Ansichten wie bei Finviz/Fluere (18.11.2026): ein Tipp wechselt den ganzen Spaltensatz; „Spalten“ bleibt für eigene Auswahl
 const SCR_VIEWS = [["ov", "Übersicht", null], ["val", "Bewertung", ["c", "mc", "pe", "fpe", "ps", "pb", "pcf", "ev", "peg", "dy", "up"]], ["gro", "Wachstum", ["c", "rg", "eg", "ytd", "m3", "fpe", "up"]],
   ["prof", "Rentabilität", ["c", "gm", "om", "pm", "roe", "fcf", "sf"]], ["bal", "Bilanz", ["c", "mc", "rev", "de", "cr", "beta", "dy", "pr"]], ["perf", "Performance", ["c", "d1", "d5", "m1", "m3", "ytd", "w52", "hi", "e50", "rsi"]],
-  ["sm", "Smart Money", ["c", "spf", "hpi", "fu", "rm", "up", "m"]]];
+  ["sm", "Smart Money", ["c", "spf", "hpi", "fu", "rm", "up", "m"]],
+  ["qv", "Bewertung & Qualität", ["c", "v_rg1", "v_eg1", "v_r90", "v_fpe", "v_vs5", "v_pfcf", "v_eve", "v_om", "v_roic", "v_nc"]]];
 const SCR_FK = new Set(["peg", "pcf", "pr", "w52", "pe", "dy", "sf", "spf", "hpi", "fu", "fpe", "ps", "pb", "ev", "rg", "eg", "gm", "om", "pm", "roe", "rev", "fcf", "de", "cr", "beta", "up", "rm"]);
 const SCR_RM = v => v <= 1.5 ? ["Starker Kauf", "up"] : v <= 2.5 ? ["Kaufen", "up"] : v <= 3.5 ? ["Halten", "muted"] : v <= 4.5 ? ["Verkaufen", "down"] : ["Starker Verkauf", "down"];
 let scrMore = 0;
 const SCR_UI = { f: false, c: false };   // Filter-/Spalten-Fenster: beim Öffnen der App immer zu (24.11.2026)
-function scrVal(r, k) { if (k === "spf" || k === "hpi") { const f = fundOf(r.t); return f ? f[k] ?? null : null; }
+const VC_KEY = { v_rg1: "rev_g1", v_eg1: "eps_g1", v_r90: "eps_rev90", v_fpe: "fpe_ntm", v_vs5: "fpe_vs5", v_pfcf: "p_fcf", v_eve: "ev_ebitda", v_peg: "peg", v_om: "om", v_roic: "roic", v_nc: "netcash", v_sh3: "sh3" };
+function scrVal(r, k) { if (k.startsWith("v_")) { const o = vcOf(r.t); if (!o) return null; const v = o[VC_KEY[k]];
+    return k === "v_pfcf" && v == null && o.fcf != null && o.fcf <= 0 ? -1 : v ?? null; }
+  if (k === "spf" || k === "hpi") { const f = fundOf(r.t); return f ? f[k] ?? null : null; }
   if (k === "fu") { const S = (getJson("funds.json") || {}).sum, x = S && (S[r.t] || S[tkClean(r.t)]); return x ? (x.buy || 0) + (x.new || 0) - (x.sell || 0) - (x.out || 0) : null; }
   if (k === "pe" || k === "dy" || k === "sf" || k === "rg2") { const f = fundOf(r.t); if (!f) return null; return k === "pe" ? (f.pe ?? null) : k === "dy" ? (f.dr && f.cp ? f.dr / f.cp : 0) : k === "sf" ? sfSum(f) : f.rg ?? null; }
   if (["fpe", "ps", "pb", "ev", "rg", "eg", "gm", "om", "pm", "roe", "rev", "fcf", "de", "cr", "beta", "rm"].includes(k)) { const f = fundOf(r.t); return f ? f[k] ?? null : null; }
@@ -5744,8 +5762,10 @@ function scrRows(F0) {
 function scrPreset(k) { const b = { reg: (state.scf || {}).reg || "" };
   state.scf = k === "hi52" ? { ...b, hi: "near", tr: "up" } : k === "os" ? { ...b, rsi: "lo" } : k === "mom" ? { ...b, pf: ".2", pfk: "m3", tr: "up" } : k === "pull" ? { ...b, tr: "up", hi: "pull" }
     : k === "earn" ? { ...b, earn: 1 } : k === "ins" ? { ...b, ins: 1 } : k === "k9" ? { ...b, met: String(KM_NEAR) }
+    : k === "qv" ? { ...b, mm_v_rg1: "0|", mm_v_eg1: "0|", mm_v_vs5: "|-15", mm_v_pfcf: "0|", mm_v_nc: "0|" }   // 31.12.2026: Jonnys Kriterien als Filter
     : k === "qual" ? { ...b, fsf: "20", pe: "lo" } : k === "divs" ? { ...b, dy: ".03", fde: "100" } : k === "grow" ? { ...b, frg: ".2", fpm: "0" } : b;
-  if (["qual", "divs", "grow"].includes(k)) state.scs = k === "divs" ? { k: "dy", asc: false } : { k: "sf", asc: false }; state.scfPre = k; scrMore = 0; save(); render(); }
+  if (["qual", "divs", "grow", "qv"].includes(k)) state.scs = k === "divs" ? { k: "dy", asc: false } : k === "qv" ? { k: "v_vs5", asc: true } : { k: "sf", asc: false };
+  if (k === "qv") state.scCols = SCR_VIEWS.find(v => v[0] === "qv")[2].slice(); state.scfPre = k; scrMore = 0; save(); render(); }
 function screenerHtml() {
   if (!searchIdx) { loadSearch(); return `<div class="note" style="margin:14px 2px">Aktienliste lädt …</div>`; }
   const fd = getJson("fund.json"), F = state.scf || {}, S = state.scs || { k: "mc", asc: false }, secs = [...new Set(searchIdx.map(r => r.sec).filter(Boolean))].sort();
@@ -5770,7 +5790,10 @@ function screenerHtml() {
     : k === "spf" ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v >= .15 ? "down" : ""}">${pct(v, 1)}</span>`)(scrVal(r, "spf"))
     : k === "hpi" ? (v => v == null ? `<span class="muted">–</span>` : pct(v, 0))(scrVal(r, "hpi"))
     : k === "fu" ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v > 0 ? "up" : v < 0 ? "down" : "muted"}">${v > 0 ? "+" : ""}${v}</span>`)(scrVal(r, "fu"))
-    : ["fpe", "ps", "pb", "ev", "pcf"].includes(k) ? nx(scrVal(r, k)) : k === "peg" ? nx(scrVal(r, k), 2)
+    : ["fpe", "ps", "pb", "ev", "pcf", "v_fpe", "v_pfcf", "v_eve"].includes(k) ? nx(scrVal(r, k)) : k === "peg" || k === "v_peg" ? nx(scrVal(r, k), 2)
+    : ["v_rg1", "v_eg1", "v_r90"].includes(k) ? pc(scrVal(r, k)) : k === "v_vs5" ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v <= -.05 ? "up" : v >= .05 ? "down" : ""}">${sgnPct(v, 0)}</span>`)(scrVal(r, k))
+    : k === "v_sh3" ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v <= -.01 ? "up" : v >= .02 ? "down" : ""}">${sgnPct(v, 1)}</span>`)(scrVal(r, k))
+    : k === "v_om" || k === "v_roic" ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v < 0 ? "down" : ""}">${pct(v, 1)}</span>`)(scrVal(r, k)) : k === "v_nc" ? big(scrVal(r, k))
     : k === "pr" ? (v => v == null ? `<span class="muted">–</span>` : pct(v, 0))(scrVal(r, k)) : k === "w52" || k === "e50" ? pc(scrVal(r, k))
     : ["rg", "eg", "up"].includes(k) ? pc(scrVal(r, k)) : ["gm", "om", "pm", "roe"].includes(k) ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v < 0 ? "down" : ""}">${pct(v, 1)}</span>`)(scrVal(r, k))
     : k === "rev" || k === "fcf" ? big(scrVal(r, k)) : k === "de" ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v > 200 ? "down" : ""}">${fmt(v / 100, 2)}</span>`)(scrVal(r, k))
@@ -9800,7 +9823,7 @@ function getJson(name) {
       .then(d => { jsonData[name] = d || null; if (d && name.startsWith("co/")) cxDetPaint(); if (d && name === "briefing.json") { Object.values(WHY).forEach(w => { w.cache = null; }); if ($("ctNews")) ctNewsPaint($("ctNews").dataset.t); }
         if (name.startsWith("co/") ? false : ["today", "bilanz", "settings", "depot", "etf", "strat", "scanner"].includes(state.sec) || (state.sec === "news" && ["funds.json", "insider.json", "indices.json"].includes(name))) render();
         // Chart: Seitenleiste (Fundamental-Check, fairer Wert, Smart Money, Signale) nachziehen, ohne den Chart neu zu bauen (Fehler 14.11.)
-        else if ((["fin.json", "desc.json", "fund.json"].includes(name) || name.startsWith("co/")) && d && $("ctCo")) { coPaint($("ctCo").dataset.t);
+        else if ((["fin.json", "desc.json", "fund.json", "vc.json"].includes(name) || name.startsWith("co/")) && d && $("ctCo")) { coPaint($("ctCo").dataset.t);
           if (name.startsWith("co/") && state.sec === "chart" && cfChart && $("cfSide") && !RP.on) { const y = $("cfSide").scrollTop; $("cfSide").innerHTML = cockpitSide(cfChart, cfChart.r); $("cfSide").scrollTop = y; } }
         else if (state.sec === "chart" && d && (["fund.json", "insider.json", "funds.json", "sighist.json"].includes(name) || name.startsWith("co/")) && cfChart && $("cfSide") && !RP.on) { const y = $("cfSide").scrollTop; $("cfSide").innerHTML = cockpitSide(cfChart, cfChart.r); $("cfSide").scrollTop = y; } });
   }
@@ -11205,8 +11228,12 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2026.11.293";
-const APP_NEWS = [["2026.11.293", "Scanner-Kopf neu", [
+const APP_VER = "2026.12.294";
+const APP_NEWS = [["2026.12.294", "Bewertung & Qualität", [
+  ["Neuer Reiter „Bewertung“ je Aktie", "Die Kennzahlen, die man zur Beurteilung wirklich braucht – ohne Punktzahl, jede mit Vergleichswert und Quelle: Umsatz und Gewinn nächstes Jahr (Konsens), Änderung der Gewinnschätzung, Forward-KGV gegen eigenen 5-/10-Jahres-Schnitt und Branche, Kurs/freier Cashflow, EV/EBITDA, PEG, operative Marge, ROIC und freier Cashflow mit Verlauf, Net Cash, Aktienanzahl."],
+  ["Seriöse Quellen, kostenlos", "Zahlen aus den Pflichtberichten der SEC (letzte 12 Monate), außerhalb der USA aus Geschäftsberichten über Yahoo, Analysten-Konsens von Yahoo. Auffällige Werte werden markiert, fehlende bleiben leer. „So rechnet Kairo“ zeigt jeden Rechenweg."],
+  ["Im Screener", "Ansicht „Bewertung & Qualität“, eigene Filter für jede dieser Kennzahlen und die Vorlage „Wachstum + unter 5-J.-KGV + Net Cash“."]]],
+ ["2026.11.293", "Scanner-Kopf neu", [
   ["Eine Karte statt Kacheln", "Oben der nächste Tausch mit Fortschritt, links Strategie gegen S&P 500 seit dem Tausch (Zahl und Vergleichsbalken, live), rechts die Tauschvorschau als Listen „Raus“ und „Rein“ mit Rang und Stückzahl."]]],
  ["2026.11.291", "ETF-Chart von Kairo", [
   ["Keine fremde Website mehr", "Der ETF-Bereich zeigt einen eigenen Chart: Kursverlauf 1M bis Max mit 200-Tage-Linie und deinem Ø Kaufkurs. Der letzte Punkt ist der Live-Kurs von gettex und läuft mit."]]],
@@ -15987,10 +16014,10 @@ setInterval(() => { const el = $("ctNews"); if (!el || document.visibilityState 
 // Unternehmen unter dem Chart (18.11.2026, wie Fluere): Kennzahlen, Finanzen über mehrere Jahre (Heatmap), Gewinne vs. Schätzungen, Insider, Konkurrenz.
 // Quellen: Finnhub (kostenloser Schlüssel, nur US-Aktien) – ohne Schlüssel Quartale aus earnings.json und Insider aus insider.json. Nur Anzeige.
 const CO = {};
-const CO_TABS = [["k", "Kennzahlen"], ["f", "Finanzen"], ["q", "Quartale"], ["a", "Analysten"], ["i", "Insider"], ["p", "Konkurrenz"], ["d", "DCF"], ["o", "Optionen"], ["m", "Meldungen"], ["n", "Notiz"],
+const CO_TABS = [["v", "Bewertung"], ["k", "Kennzahlen"], ["f", "Finanzen"], ["q", "Quartale"], ["a", "Analysten"], ["i", "Insider"], ["p", "Konkurrenz"], ["d", "DCF"], ["o", "Optionen"], ["m", "Meldungen"], ["n", "Notiz"],
   ["b", "Backtest"], ["t", "Marktphase"], ["x", "Beta & Faktoren"], ["r", "Paar-Handel"]];
 // Gruppen statt zehn Reiter nebeneinander (18.11.2026): oben die Gruppe, darunter ihre Reiter
-const CO_GRP = [["u", "Überblick", ["k", "a", "p", "m"]], ["z", "Zahlen", ["f", "q", "i"]], ["qn", "Quant", ["b", "t", "x", "r"]], ["w", "Werkzeuge", ["d", "o", "n"]]];
+const CO_GRP = [["u", "Überblick", ["v", "k", "a", "p", "m"]], ["z", "Zahlen", ["f", "q", "i"]], ["qn", "Quant", ["b", "t", "x", "r"]], ["w", "Werkzeuge", ["d", "o", "n"]]];
 const FL_DE = { "10-K": "Jahresbericht", "10-Q": "Quartalsbericht", "8-K": "Ad-hoc", "20-F": "Jahresbericht", "6-K": "Mitteilung", "40-F": "Jahresbericht", "S-1": "Börsengang", "DEF 14A": "Hauptversammlung", "SC 13D": "Beteiligung 5 %+", "SC 13G": "Beteiligung 5 %+" };
 function coMHtml(t) {
   const F = isUS(t) ? finOf(t) : null; if (!F || !F.fl || !F.fl.length) return "";
@@ -16180,7 +16207,7 @@ function coPHtml(t) {
 function ctCoInner(t) {
   const o = CO[t] || {}, fh = liveKey("fh"), us = isUS(t);
   const fd = fundOf(t), km = o.m ? { ...o.m, peg: fd && fd.peg, pcf: fd && fd.ocf > 0 && fd.mc ? fd.mc / fd.ocf : null } : fd ? { ...coFundM(fd), peg: fd.peg, pcf: fd.ocf > 0 && fd.mc ? fd.mc / fd.ocf : null } : null;
-  const fin0 = finOf(t), fin = fin0 && fin0.y && +fin0.y[fin0.y.length - 1] >= new Date().getFullYear() - 2 ? fin0 : null, parts = { k: km ? coKHtml(km) : "", f: fin ? coFinHtml(fin) : o.ser ? coFHtml(o.ser) : "", q: coQHtml(t), a: coAHtml(t), i: coIHtml(t), p: coPHtml(t), m: coMHtml(t), n: coNHtml(t), d: coDHtml(t), o: coOHtml(t), b: coBHtml(t), t: coTHtml(t), x: coXHtml(t), r: coRHtml(t) };
+  const fin0 = finOf(t), fin = fin0 && fin0.y && +fin0.y[fin0.y.length - 1] >= new Date().getFullYear() - 2 ? fin0 : null, parts = { v: coVHtml(t), k: km ? coKHtml(km) : "", f: fin ? coFinHtml(fin) : o.ser ? coFHtml(o.ser) : "", q: coQHtml(t), a: coAHtml(t), i: coIHtml(t), p: coPHtml(t), m: coMHtml(t), n: coNHtml(t), d: coDHtml(t), o: coOHtml(t), b: coBHtml(t), t: coTHtml(t), x: coXHtml(t), r: coRHtml(t) };
   const avail = CO_TABS.filter(([k]) => parts[k]); if (avail.length <= 1 && !noteOf(t)) return o.busy ? `<div class="co-empty">Lädt …</div>` : "";
   const cur = avail.find(([k]) => k === state.coTab) ? state.coTab : avail[0][0];
   const hint = !fh && us && !o.peers && ["p", "a", "k"].includes(cur) ? `<div class="co-note">Konkurrenz und Empfehlungen je Monat kommen mit dem kostenlosen Finnhub-Schlüssel (Einstellungen → Live-Kurse).</div>` : "";
@@ -16189,6 +16216,65 @@ function ctCoInner(t) {
   return `<div class="co-hd"><div class="ct-nh">Unternehmen${ind ? ` <span class="co-ind">${esc(ind)}</span>` : ""}</div><div class="hm-seg co-seg" role="tablist">${grps.map(([g, l]) => `<button role="tab" class="${g === g0[0] ? "on" : ""}" data-cogrp="${g}">${l}</button>`).join("")}</div></div>
     <div class="co-tabs" role="tablist">${avail.filter(([k]) => g0[2].includes(k)).map(([k, l]) => `<button role="tab" class="${k === cur ? "on" : ""}${k === "n" && noteOf(t) ? " has" : ""}" data-cotab="${k}">${l}</button>`).join("")}</div>
     ${ds && g0[0] === "u" ? `<p class="co-desc" data-codesc>${esc(ds)}</p>` : ""}<div class="co-body">${parts[cur]}${hist}</div>${hint}`;
+}
+// ---------- Bewertung & Qualität (31.12.2026, Wunsch: „wie StockAnalysis, kostenlos und seriös – nur was man wirklich braucht“) ----------
+// Daten: backend/valuecheck.py (Branch kairo-vc, wöchentlich): SEC-Pflichtberichte (letzte 12 Monate), außerhalb der USA Yahoo-Berichte,
+// Analysten-Konsens von Yahoo. Keine Punktzahl – jede Kennzahl mit Vergleichswert und Quelle. Fehlende Werte bleiben „–“.
+const vcOf = t => { const v = getJson("vc.json"); return v && v.by ? v.by[t] || v.by[tkClean(t)] || v.by[String(t).replace("-", ".")] || null : null; };
+function vcMed(o) { const M = (getJson("vc.json") || {}).med || {}, a = o && o.ind && M["ind:" + o.ind], b = o && o.sec && M["sec:" + o.sec];
+  return a && Object.keys(a).length >= 3 ? [a, "Branche"] : b ? [b, "Sektor"] : [{}, ""]; }
+const VC_FLAG = { om_unplausibel: "Operative Marge außerhalb von ±100 % – Wert prüfen", fcf_sec_yahoo_abweichung: "Freier Cashflow: SEC und Yahoo weichen mehr als 5 % ab (Kairo zeigt die SEC-Zahl)",
+  umsatz_sec_yahoo_abweichung: "Umsatz: SEC und Yahoo weichen mehr als 5 % ab (Kairo zeigt die SEC-Zahl)", forward_kgv_yahoo_abweichung: "Forward-KGV: Yahoo (nächstes Geschäftsjahr) und eigene Rechnung (nächste 12 Monate) weichen mehr als 25 % ab" };
+const VC_FILL = { oi: "operatives Ergebnis", da: "Abschreibungen", sbc: "Aktienvergütung" };
+function vcSpark(L, isPct) { const P = (L || []).map((v, i) => [i, v]).filter(x => x[1] != null && isFinite(x[1])).slice(-6); if (P.length < 3) return "";
+  const v = P.map(x => x[1]), lo = Math.min(...v), hi = Math.max(...v), n = P.length, up = v[n - 1] >= v[0];
+  const pts = P.map((x, i) => `${(i / (n - 1) * 56 + 2).toFixed(1)},${(16 - (x[1] - lo) / ((hi - lo) || 1) * 13).toFixed(1)}`).join(" ");
+  return `<svg class="vc-sp" viewBox="0 0 60 18" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${up ? "var(--up)" : "var(--down)"}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`; }
+function coVHtml(t) {
+  const o = vcOf(t); if (!o) return getJson("vc.json") === undefined ? `<div class="co-empty">Lädt …</div>` : "";
+  const H = ((detOf(t) || {}).vc || {}).hist || {}, [md, mdl] = vcMed(o), cur = o.fcur || o.cur || "", Y = H.y || [];
+  const sp = (v, d = 1) => v == null ? "–" : sgnPct(v, d), num = (v, d = 1) => v == null ? "–" : fmt(v, d), big = v => v == null ? "–" : `${v < 0 ? "−" : ""}${fmtCap(Math.abs(v)).replace(" $", "")} ${esc(cur)}`;
+  const tone = (v, good) => v == null ? "" : (good ? v > 0 : v < 0) ? "up" : (good ? v < 0 : v > 0) ? "down" : "";
+  const cmp = (v, ref, lbl) => v == null || ref == null || !(ref > 0) || !(v > 0) ? "" : (r => `<span class="${r <= -.05 ? "up" : r >= .05 ? "down" : ""}">${Math.abs(r) < .005 ? "gleich" : `${pct(Math.abs(r), 0)} ${r < 0 ? "unter" : "über"}`}</span> ${lbl} ${fmt(ref, 1)}`)(v / ref - 1);
+  const hist = (k, pc) => { const L = H[k] || [], f = L.map((v, i) => [Y[i], v]).filter(x => x[1] != null).slice(-6); if (f.length < 2) return "";
+    const a = f[0], b = f[f.length - 1], fx = v => pc ? pct(v, 1) : big(v); return `${vcSpark(L, pc)}<small>${esc(a[0])}: ${fx(a[1])} → ${esc(b[0])}: ${fx(b[1])}</small>`; };
+  const row = (l, v, ref, cls) => `<div class="vc-r"><span>${l}</span><b class="${cls || ""}">${v}</b>${ref ? `<em>${ref}</em>` : ""}</div>`;
+  const grp = (h, rows) => (rows = rows.filter(Boolean)).length ? `<div class="vc-g"><div class="co-kh">${h}</div>${rows.join("")}</div>` : "";
+  const g1 = grp("Wächst die Firma weiter?", [
+    row("Umsatz nächstes Jahr", sp(o.rev_g1), "Analysten-Konsens gegenüber diesem Jahr", tone(o.rev_g1, 1)),
+    row("Gewinn je Aktie nächstes Jahr", sp(o.eps_g1), o.n_an ? `Konsens von ${o.n_an} Analysten` : "Analysten-Konsens", tone(o.eps_g1, 1)),
+    row("Gewinnschätzung in 90 Tagen", sp(o.eps_rev90), o.eps_rev90 == null ? "" : o.eps_rev90 <= -.03 ? "Analysten senken ihre Erwartung – Warnsignal" : o.eps_rev90 >= .03 ? "Analysten heben ihre Erwartung" : "kaum verändert", o.eps_rev90 == null ? "" : o.eps_rev90 <= -.03 ? "down" : o.eps_rev90 >= .03 ? "up" : "")]);
+  const fpe = o.fpe_ntm || o.fpe;
+  const g2 = grp("Ist sie günstig?", [
+    row("Forward-KGV (nächste 12 Monate)", num(fpe), [o.fpe5 ? cmp(fpe, o.fpe5, "5-J.-Schnitt") : "", o.fpe10 ? `10-J.-Schnitt ${fmt(o.fpe10, 1)}` : "", md.fpe ? `${mdl} ${fmt(md.fpe, 1)}` : ""].filter(Boolean).join(" · ")),
+    o.fin ? row("Kurs / Buchwert", num(o.pb, 2), "") : row("Kurs / freier Cashflow", o.p_fcf ? num(o.p_fcf) : o.fcf != null && o.fcf <= 0 ? `<span class="down">negativ</span>` : "–", [o.fcf_yield ? `Rendite ${pct(o.fcf_yield, 1)}` : "", md.p_fcf ? `${mdl} ${fmt(md.p_fcf, 1)}` : ""].filter(Boolean).join(" · ")),
+    o.fin ? "" : row("EV / EBITDA (12 Monate)", num(o.ev_ebitda), md.ev_ebitda ? `${mdl} ${fmt(md.ev_ebitda, 1)}` : ""),
+    row("PEG", o.peg ? num(o.peg, 2) : "–", "Forward-KGV ÷ erwartetes Gewinnwachstum p. a.")]);
+  const g3 = o.fin ? grp("Ist es ein gutes Geschäft?", [row("Eigenkapitalrendite", o.roe == null ? "–" : pct(o.roe, 1), "letzte 12 Monate", tone(o.roe, 1))])
+    : grp("Ist es ein gutes Geschäft?", [
+    row("Operative Marge", o.om == null ? "–" : pct(o.om, 1), hist("om", 1) || (md.om ? `${mdl} ${pct(md.om, 1)}` : ""), tone(o.om, 1)),
+    row("Kapitalrendite (ROIC)", o.roic == null ? "–" : pct(o.roic, 1), hist("roic", 1) || (md.roic ? `${mdl} ${pct(md.roic, 1)}` : ""), tone(o.roic, 1)),
+    row("Freier Cashflow", big(o.fcf), hist("fcf", 0), tone(o.fcf, 1)),
+    o.fcf != null && o.fcf_sbc != null ? row("… nach Aktienvergütung", big(o.fcf_sbc), o.sbc_share != null ? `Aktienvergütung = ${pct(o.sbc_share, 0)} des freien Cashflows` : "", tone(o.fcf_sbc, 1)) : ""]);
+  const g4 = o.fin ? "" : grp("Ist die Bilanz solide?", [
+    row(o.netcash != null && o.netcash < 0 ? "Nettoschulden" : "Net Cash", o.netcash == null ? "–" : big(Math.abs(o.netcash)), o.netcash == null ? "" : o.netcash >= 0 ? "mehr Barmittel als Finanzschulden" : o.netdebt_ebitda != null ? `${fmt(o.netdebt_ebitda, 1)} × EBITDA` : "", o.netcash == null ? "" : o.netcash >= 0 ? "up" : o.netdebt_ebitda > 3 ? "down" : "")]);
+  const g5 = grp("Wird mein Anteil verwässert?", [row("Aktienanzahl in 3 Jahren", sp(o.sh3), o.sh3 == null ? "" : o.sh3 <= -.01 ? "Rückkäufe – dein Anteil wächst" : o.sh3 >= .06 ? "deutlich mehr Aktien – dein Anteil schrumpft" : o.sh3 >= .02 ? "leichte Verwässerung" : "stabil", tone(-(o.sh3 ?? 0) || null, 1))]);
+  const gen = (getJson("vc.json") || {}).generated, fl = (o.fl || []).map(k => VC_FLAG[k]).filter(Boolean), yf = (o.yf || []).map(k => VC_FILL[k]).filter(Boolean);
+  const src = o.src === "SEC" ? `Pflichtberichte der SEC (10-K/10-Q), letzte 12 Monate bis ${dateDE(o.ttm_end)}` : o.src === "Yahoo" ? `Geschäftsberichte über Yahoo Finance, letzte 12 Monate bis ${dateDE(o.ttm_end)}` : "keine Berichtszahlen";
+  return `<div class="vc">${o.fin ? `<div class="co-note">Bank/Versicherung: freier Cashflow, Marge und Net Cash sind hier nicht aussagekräftig – stattdessen Kurs/Buchwert und Eigenkapitalrendite.</div>` : ""}
+    <div class="vc-k">${g1}${g2}${g3}${g4}${g5}</div>
+    ${fl.length || yf.length ? `<div class="vc-warn">${fl.map(x => `<div><i class="vdot y"></i>${esc(x)}</div>`).join("")}${yf.length ? `<div><i class="vdot y"></i>Aus Yahoo ergänzt (fehlte in den SEC-Daten): ${esc(yf.join(", "))}</div>` : ""}</div>` : ""}
+    <div class="vc-src">Quellen: ${src} · Analysten-Konsens von Yahoo Finance · Stand ${gen ? dateDE(gen) : "–"}. Beträge in ${esc(cur)}.</div>
+    <details class="vc-how"><summary>So rechnet Kairo</summary><ul>
+      <li><b>Letzte 12 Monate:</b> letztes Geschäftsjahr + laufendes Jahr bis zum letzten Quartal − gleicher Zeitraum im Vorjahr.</li>
+      <li><b>Forward-KGV:</b> Kurs ÷ erwarteter Gewinn je Aktie der nächsten 12 Monate (Konsens, laufendes und nächstes Geschäftsjahr nach Restlaufzeit gewichtet).</li>
+      <li><b>5-/10-J.-Schnitt:</b> historische Analysten-Schätzungen gibt es nicht kostenlos – Kairo nimmt je Monat den Kurs ÷ tatsächlich erzielten bereinigten Gewinn der folgenden 4 Quartale. Zusätzlich speichert Kairo ab jetzt jede Woche das echte Forward-KGV.</li>
+      <li><b>Freier Cashflow:</b> operativer Cashflow − Investitionen in Sachanlagen; „nach Aktienvergütung“ zieht zusätzlich die in Aktien gezahlten Gehälter ab.</li>
+      <li><b>EV/EBITDA:</b> (Börsenwert + Finanzschulden − Barmittel) ÷ (operatives Ergebnis + Abschreibungen).</li>
+      <li><b>Net Cash:</b> Barmittel + kurzfristige Anlagen − Finanzschulden inkl. Leasing.</li>
+      <li><b>ROIC:</b> operatives Ergebnis nach Steuern ÷ (Finanzschulden + Eigenkapital − Barmittel). Firmen mit hohen Aktienrückkäufen (kleines Eigenkapital) haben deshalb oft sehr hohe Werte.</li>
+      <li><b>PEG:</b> Forward-KGV ÷ erwartetes Gewinnwachstum pro Jahr vom letzten bis zum nächsten Geschäftsjahr.</li>
+      <li><b>${esc(mdl || "Branche")}:</b> Median aller Aktien derselben Branche im Kairo-Universum (mindestens 8).</li></ul></details></div>`;
 }
 function ctCoHtml(r) { const t = r.ticker; return `<div class="ct-co" id="ctCo" data-t="${esc(t)}">${ctCoInner(t)}</div>`; }
 document.addEventListener("click", e => { const h = e.target.closest("[data-cohist]"); if (h && h.closest("#ctCo")) { const k = h.dataset.cohist; state.coHist = !k || state.coHist === k ? "" : k; const c = h.closest("#ctCo"); c.innerHTML = ctCoInner(c.dataset.t); coEnd(c); coFan(c);

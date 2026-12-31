@@ -128,6 +128,10 @@ jobs:
         if: steps.time.outputs.skip == 'false' && github.ref == 'refs/heads/main'
         run: |
           if git fetch -q origin kairo-fin 2>/dev/null && git show origin/kairo-fin:fin.json > /tmp/fin.json 2>/dev/null; then mkdir -p site/data && mv /tmp/fin.json site/data/fin.json && ls -la site/data/fin.json; else echo "noch keine Finanzen"; fi
+      - name: Bewertung & Qualität dazulegen (Branch kairo-vc, fehlt er, zeigt die App diese Karte nicht)
+        if: steps.time.outputs.skip == 'false' && github.ref == 'refs/heads/main'
+        run: |
+          if git fetch -q origin kairo-vc 2>/dev/null && git show origin/kairo-vc:vc.json > /tmp/vc.json 2>/dev/null; then mkdir -p site/data && mv /tmp/vc.json site/data/vc.json && ls -la site/data/vc.json; else echo "noch keine Bewertungsdaten"; fi
       - name: Fundamentaldaten für schnelles Laden aufteilen (schlanke fund.json + Details je Aktie in data/co)
         if: steps.time.outputs.skip == 'false' && github.ref == 'refs/heads/main'
         run: python -m backend.splitdetail site/data
