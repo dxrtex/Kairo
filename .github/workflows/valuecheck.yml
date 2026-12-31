@@ -32,7 +32,13 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt
-      - run: python -m backend.universe
+      # 31.12.2026: dieselbe gespeicherte Aktienliste wie der Scan (Branch kairo-data) – vorher holte jeder der 8 Teile die Liste
+      # selbst bei Yahoo; die Listen wichen voneinander ab, sodass Aktien wie Microsoft in keinem Teil landeten
+      - name: Aktienliste (gespeichert, für alle Teile gleich)
+        run: |
+          if git fetch -q origin kairo-data 2>/dev/null && git show origin/kairo-data:universe_us.csv > /dev/null 2>&1; then
+            for r in us eu asia; do git show origin/kairo-data:universe_$r.csv > data/universe_$r.csv; done; wc -l data/universe_*.csv
+          else python -m backend.universe; fi
       - run: python -m backend.valuecheck --shard ${{ matrix.shard }} --shards 8
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}

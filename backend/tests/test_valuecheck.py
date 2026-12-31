@@ -121,3 +121,34 @@ def test_wenige_analysten_markiert():
 def test_spanne_der_schaetzungen():
     o = V.derive(None, {"mc": 1.0, "est": {"eps0": 2.0, "eps1": 2.2, "eps1_lo": 2.0, "eps1_hi": 2.6, "rev0": 100.0, "rev1": 110.0, "rev1_lo": 104.0, "rev1_hi": 118.0}})
     assert (o["eps_g1_lo"], o["eps_g1_hi"], o["rev_g1_lo"], o["rev_g1_hi"]) == (0.0, 0.3, 0.04, 0.18)
+
+
+def test_bereinigter_gewinn_je_geschaeftsjahr():
+    # Geschäftsjahr endet 31.12.; gemeldet wird je ~5 Wochen nach Quartalsende
+    q = [["2024-02-05", 0.9], ["2024-05-05", 1.0], ["2024-08-05", 1.0], ["2024-11-05", 1.0], ["2025-02-05", 1.0],
+         ["2025-05-05", 1.5], ["2025-08-05", 1.5], ["2025-11-05", 1.5], ["2026-02-05", 1.5]]
+    assert V.fy_adj_eps(q, ["2024-12-31", "2025-12-31", "2026-12-31"]) == [4.0, 6.0, None]
+
+
+def test_fuenf_jahres_vergleich_und_jahrestabelle():
+    ends = [f"{y}-12-31" for y in range(2020, 2026)]
+    H = {"y": ends, "rev": [100.0] * 6, "oi": [20.0] * 6, "ocf": [30.0] * 6, "capex": [10.0] * 6, "cash": [50.0] * 6, "debt": [10.0] * 6,
+         "sh": [10.0] * 6, "gp": [60.0] * 6, "ni": [15.0] * 6}
+    q = []
+    for y in range(2019, 2027):
+        for m in (2, 5, 8, 11):
+            q.append([f"{y}-{m:02d}-05", 1.0])
+    pxm = {"m0": "2019-01", "c": [80.0] * 96}
+    out = {"hist": V.hist_metrics(H), "om": 0.25, "fcf": 30, "netcash": 40, "p_fcf": 20.0, "peg": None}
+    r = V.five_year(out, {"hist": H}, {"q": q, "pxm": pxm, "px": 80.0, "mc": 800.0, "est": {"rev0": 110.0, "rev1": 120.0, "eps0": 4.4, "eps1": 4.8, "n0": 5, "n": 4}}, 1.0)
+    assert r["om5"] == 0.2 and r["om_vs5"] == 0.25          # 25 % heute gegen Ø 20 %
+    assert r["fcf5"] == 20 and r["fcf_vs5"] == 0.5 and r["nc5"] == 40 and r["nc_vs5"] == 0.0
+    assert r["pe"] == 20.0 and r["pe5"] == 20.0 and r["pe_vs5"] == 0.0
+    assert r["pfcf5"] == 40.0 and r["pfcf_vs5"] == -0.5     # Börsenwert 800 ÷ freier Cashflow 20 je Jahr
+    fy = r["fy"]
+    assert fy["y"] == ["2021", "2022", "2023", "2024", "2025"] and fy["eps"] == [4.0] * 5 and fy["pe"] == [20.0] * 5
+    assert [e["y"] for e in fy["e"]] == ["2026", "2027"] and fy["e"][0]["pe"] == round(80 / 4.4, 2)
+
+
+def test_vorzeichenwechsel_ohne_prozent():
+    assert V._vs(-5, 10) is None and V._vs(5, -10) is None and V._vs(12, 10) == 0.2
