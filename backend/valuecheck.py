@@ -430,7 +430,15 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
     bereinigter Gewinn je Quartal (bis 12 Jahre), Monatskurse; außerhalb der USA auch die Berichte."""
     import yfinance as yf
     tk = yf.Ticker(t)
-    info = tk.get_info() or {}
+    try:                                     # yfinance wirft bei manchen Börsen IndexError (31.12.2026: ~800 Aktien fielen so ganz weg)
+        info = tk.get_info() or {}
+    except Exception:
+        info = {}
+        try:
+            fi = tk.fast_info
+            info = {"currency": fi.get("currency"), "marketCap": fi.get("marketCap"), "currentPrice": fi.get("lastPrice")}
+        except Exception:
+            pass
     yh: dict = {"cur": info.get("currency"), "mc": _num(info.get("marketCap")), "fpe": _num(info.get("forwardPE")), "px": _num(info.get("currentPrice")),
                 "pb": _num(info.get("priceToBook")), "sec": info.get("sector"), "ind": info.get("industry")}
     ind = str(info.get("industry") or "").lower()
