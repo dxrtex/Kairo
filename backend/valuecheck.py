@@ -319,11 +319,11 @@ def pe_history(pxm: dict | None, ser: list, years: int) -> dict | None:
 
 def fy_adj_eps(q: list, ends: list) -> list:
     """Bereinigter Gewinn je Aktie je Geschäftsjahr = Summe der 4 Quartalsmeldungen, die zu diesem Jahr gehören
-    (gemeldet zwischen 258 Tagen vor und 100 Tagen nach dem Jahresende). Gleiche Basis wie die Analysten-Schätzungen."""
+    (gemeldet zwischen 272 Tagen vor und 100 Tagen nach dem Jahresende; Banken melden das 1. Quartal schon Mitte April). Gleiche Basis wie die Analysten-Schätzungen."""
     out = []
     for e in ends:
         E = _d(e)
-        xs = [a for d, a in q if -258 < (_d(d) - E).days <= 100]
+        xs = [a for d, a in q if -272 < (_d(d) - E).days <= 100]
         out.append(round(sum(xs), 4) if len(xs) == 4 else None)
     return out
 
