@@ -241,7 +241,8 @@ def hist_metrics(H: dict) -> dict:
         f = g("ocf", i) - (g("capex", i) or 0) if g("ocf", i) is not None else None
         fcf.append(f)
         fcfs.append(f - (g("sbc", i) or 0) if f is not None else None)
-    return {"y": [y[:4] for y in H.get("y", [])], "om": om, "roic": ro, "fcf": fcf, "fcf_sbc": fcfs, "sh": H.get("sh")}
+    return {"y": [y[:4] for y in H.get("y", [])], "om": om, "roic": ro, "fcf": fcf, "fcf_sbc": fcfs, "sh": H.get("sh"),
+            "rev": H.get("rev"), "eps": H.get("eps")}       # tatsächliches Wachstum der Vorjahre – zum Vergleich mit der Prognose
 
 
 def ntm_eps_series(q: list, est_next4: float | None) -> list:
@@ -269,22 +270,20 @@ def fwd_pe_history(pxm: dict | None, q: list, est_next4: float | None, years: in
     ser = ntm_eps_series(q, est_next4)
     if not ser:
         return None
-    vals, n = [], 0
+    vals, n, line = [], 0, []
     for d, c in months:
         if d <= start or c is None:
             continue
         n += 1
         prev = [e for dd, e in ser if _d(dd) <= d]   # Stand nach der letzten Meldung vor diesem Monat
-        if not prev:
-            continue
-        e = prev[-1]
-        if e > 0:
-            pe = c / e
-            if 0 < pe < 500:
-                vals.append(pe)
+        pe = None
+        if prev and prev[-1] > 0 and 0 < c / prev[-1] < 500:
+            pe = c / prev[-1]
+            vals.append(pe)
+        line.append([d.strftime("%Y-%m"), None if pe is None else round(pe, 1)])
     if n < years * 12 * 0.8 or len(vals) < n * 0.8:
         return None
-    return {"avg": round(statistics.fmean(vals), 2), "med": round(statistics.median(vals), 2), "n": len(vals)}
+    return {"avg": round(statistics.fmean(vals), 2), "med": round(statistics.median(vals), 2), "n": len(vals), "ser": line}
 
 
 def derive(sec: dict | None, yh: dict) -> dict:
@@ -309,6 +308,9 @@ def derive(sec: dict | None, yh: dict) -> dict:
     est = yh.get("est") or {}
     out["rev_g1"] = _g(est.get("rev1"), est.get("rev0"))
     out["eps_g1"] = _g(est.get("eps1"), est.get("eps0"))
+    # Spanne der Analysten (niedrigste/höchste Schätzung) – zeigt, wie einig sie sich sind
+    out["rev_g1_lo"], out["rev_g1_hi"] = _g(est.get("rev1_lo"), est.get("rev0")), _g(est.get("rev1_hi"), est.get("rev0"))
+    out["eps_g1_lo"], out["eps_g1_hi"] = _g(est.get("eps1_lo"), est.get("eps0")), _g(est.get("eps1_hi"), est.get("eps0"))
     tr = yh.get("trend") or {}
     out["eps_rev90"] = _g(tr.get("now"), tr.get("d90"))
     out["n_an"] = est.get("n")
@@ -323,6 +325,7 @@ def derive(sec: dict | None, yh: dict) -> dict:
         h = fwd_pe_history(yh.get("pxm"), q, e4, yrs)
         if h:
             out[f"fpe{yrs}"] = h["avg"]
+            out["fpe_ser"] = h["ser"]                 # Verlauf für den Chart (wie TIKR/Koyfin): 10 Jahre, sonst 5
     if out["fpe_ntm"] and out.get("fpe5"):
         out["fpe_vs5"] = round(out["fpe_ntm"] / out["fpe5"] - 1, 4)
     fcf = T["ocf"] - (T.get("capex") or 0) if T.get("ocf") is not None else None
@@ -446,6 +449,8 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         ee = tk.get_earnings_estimate()
         r0, r1 = _est_row(ee, "0y"), _est_row(ee, "+1y")
         est["eps0"], est["eps1"] = _num(r0["avg"]) if r0 is not None else None, _num(r1["avg"]) if r1 is not None else None
+        if r1 is not None:
+            est["eps1_lo"], est["eps1_hi"] = _num(r1.get("low")), _num(r1.get("high"))
         est["n"] = int(_num(r1["numberOfAnalysts"]) or 0) if r1 is not None else None
         est["eps_prev"] = _num(r0["yearAgoEps"]) if r0 is not None and "yearAgoEps" in r0.index else None
         # Gewinn der nächsten 12 Monate: laufendes und nächstes Geschäftsjahr nach Restlaufzeit gewichtet (übliche Methode der Terminals)
@@ -459,6 +464,8 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         re_ = tk.get_revenue_estimate()
         r0, r1 = _est_row(re_, "0y"), _est_row(re_, "+1y")
         est["rev0"], est["rev1"] = _num(r0["avg"]) if r0 is not None else None, _num(r1["avg"]) if r1 is not None else None
+        if r1 is not None:
+            est["rev1_lo"], est["rev1_hi"] = _num(r1.get("low")), _num(r1.get("high"))
     except Exception:
         pass
     yh["est"] = est
@@ -604,7 +611,7 @@ def combine(parts: list[Path], prev: Path | None) -> dict:
     return {"generated": time.strftime("%Y-%m-%d"), "n": len(by), "med": med, "by": by}
 
 
-DETAIL = ("hist", "fpe_log", "flags", "yahoo_fill", "stmt_err")
+DETAIL = ("hist", "fpe_log", "fpe_ser", "flags", "yahoo_fill", "stmt_err")
 
 
 def slim(vc: dict) -> tuple[dict, dict]:
@@ -616,7 +623,7 @@ def slim(vc: dict) -> tuple[dict, dict]:
             by[t]["fl"] = o["flags"]
         if o.get("yahoo_fill"):
             by[t]["yf"] = o["yahoo_fill"]
-        d = {k: o[k] for k in ("hist", "fpe_log") if o.get(k)}
+        d = {k: o[k] for k in ("hist", "fpe_log", "fpe_ser") if o.get(k)}
         if d:
             det[t] = d
     return {"generated": vc.get("generated"), "n": len(by), "med": vc.get("med", {}), "by": by}, det
