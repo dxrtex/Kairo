@@ -1,0 +1,606 @@
+"""Bewertung & Qualität (31.12.2026, Wunsch Jonny: „wie StockAnalysis, aber kostenlos und seriös“).
+
+Je Aktie die Kennzahlen, die man zur Beurteilung „ist die Aktie für ihre Verhältnisse günstig – und ist sie es zu Recht?“
+braucht – ohne Punktzahl, jede mit Vergleichswert und Quelle:
+
+  Wachstum   Umsatz nächstes Jahr, Gewinn je Aktie nächstes Jahr (Analysten-Konsens), Änderung der Gewinnschätzung in 90 Tagen
+  Bewertung  Forward-KGV gegen eigenen 5-/10-Jahres-Schnitt, Kurs/freier Cashflow, EV/EBITDA (letzte 12 Monate), PEG
+  Qualität   operative Marge, Kapitalrendite (ROIC), freier Cashflow (auch nach Aktienvergütung) – je mit Verlauf über 5 Jahre
+  Bilanz     Net Cash (Barmittel + kurzfristige Anlagen − Finanzschulden inkl. Leasing), sonst Nettoschulden/EBITDA
+  Aktionäre  Veränderung der Aktienanzahl über 3 Jahre
+  Banken/Versicherungen stattdessen: Kurs/Buchwert, Eigenkapitalrendite (Verlauf)
+
+Quellen (alle kostenlos): Pflichtberichte der Firmen bei der SEC (companyfacts, 10-K/10-Q; letzte 12 Monate = letztes
+Geschäftsjahr + laufendes Jahr bis heute − gleicher Zeitraum im Vorjahr), Analysten-Konsens und Kurse von Yahoo Finance,
+außerhalb der USA die Berichte von Yahoo (Quartale/Jahre). Fehlende Werte bleiben leer – nichts wird geschätzt oder aufgefüllt.
+Unplausible Werte (Marge außerhalb ±100 %, KGV > 500, Abweichung SEC ↔ Yahoo > 5 %) werden markiert.
+
+Forward-KGV im 5-/10-Jahres-Schnitt: Historische Analysten-Schätzungen gibt es nicht kostenlos. Kairo bildet sie nach:
+Monatskurs ÷ tatsächlich erzielter (bereinigter) Gewinn je Aktie der folgenden 4 Quartale; für die jüngsten Monate, deren
+Folgequartale noch ausstehen, zählt dafür der Analysten-Konsens. Ab jetzt schreibt Kairo zusätzlich jede Woche das echte
+Forward-KGV mit („fpe_log“), sodass ein echter Verlauf entsteht.
+
+    python -m backend.valuecheck --tickers AAPL,MSFT        # Stichprobe → vc_sample.json (Ausgabe auf dem Bildschirm)
+    python -m backend.valuecheck --shard 0 --shards 8       # Teil → vc_part_0.json
+    python -m backend.valuecheck --combine parts --prev alt.json   # → site/data/vc.json (mit Branchen-Mittelwerten)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import statistics
+import time
+from datetime import date
+from pathlib import Path
+
+from .config import ROOT
+
+# ------------------------------------------------------------------ SEC (us-gaap)
+FLOW = {   # Zeitraum-Werte
+    "rev": ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet",
+            "RevenueFromContractWithCustomerIncludingAssessedTax", "RevenuesNetOfInterestExpense"),
+    "oi": ("OperatingIncomeLoss",),
+    "ni": ("NetIncomeLoss", "ProfitLoss"),
+    "pretax": ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+               "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"),
+    "tax": ("IncomeTaxExpenseBenefit",),
+    "eps": ("EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"),
+    "ocf": ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"),
+    "capex": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"),
+    "sbc": ("ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"),
+    "da": ("DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAndAmortization"),
+    "sh": ("WeightedAverageNumberOfDilutedSharesOutstanding",),
+}
+STOCK = {  # Stichtags-Werte (Bilanz)
+    "cash": ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"),
+    "sti": ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+    "ltd": ("LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations"),
+    "ltdc": ("LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent"),
+    "ltd_all": ("LongTermDebt",),
+    "std": ("ShortTermBorrowings", "CommercialPaper"),
+    "opl": ("OperatingLeaseLiability",),
+    "opln": ("OperatingLeaseLiabilityNoncurrent",),
+    "oplc": ("OperatingLeaseLiabilityCurrent",),
+    "eq": ("StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
+}
+FORMS = ("10-K", "10-Q", "10-K/A", "10-Q/A", "20-F", "40-F")
+
+
+def _d(s: str) -> date:
+    return date.fromisoformat(s[:10])
+
+
+def _rows(facts: dict, tag: str) -> list:
+    units = (facts.get(tag) or {}).get("units") or {}
+    for u in ("USD", "USD/shares", "shares"):
+        if u in units:
+            return units[u]
+    return next(iter(units.values()), []) if units else []
+
+
+def _latest(rows: list, key) -> dict:
+    """Je Zeitraum (Schlüssel) der zuletzt eingereichte Wert – Korrekturen und Nachträge gewinnen."""
+    best: dict = {}
+    for u in rows:
+        if u.get("val") is None or not u.get("end") or not str(u.get("form", "")).startswith(FORMS):
+            continue
+        k = key(u)
+        if k is None:
+            continue
+        f = str(u.get("filed", ""))
+        if k not in best or f > best[k][0]:
+            best[k] = (f, float(u["val"]), u)
+    return best
+
+
+def flows(facts: dict, tags: tuple) -> dict:
+    """{(start, end): (wert, eingereicht)} aller Zeiträume (Quartal, Halbjahr, 9 Monate, Jahr), Tags zusammengeführt."""
+    out: dict = {}
+    for tag in tags:
+        for k, (f, v, _) in _latest(_rows(facts, tag), lambda u: (u["start"], u["end"]) if u.get("start") else None).items():
+            out.setdefault(k, (v, f))
+    return out
+
+
+def stocks(facts: dict, tags: tuple) -> dict:
+    out: dict = {}
+    for tag in tags:
+        for k, (f, v, _) in _latest(_rows(facts, tag), lambda u: u["end"]).items():
+            out.setdefault(k, (v, f))
+    return out
+
+
+def _len(k) -> int:
+    return (_d(k[1]) - _d(k[0])).days
+
+
+def fiscal_years(fl: dict) -> dict:
+    """{Jahresende: wert} – nur Jahreszeiträume (330–380 Tage)."""
+    return {e: v for (s, e), (v, _) in fl.items() if 330 <= _len((s, e)) <= 380}
+
+
+def ttm(fl: dict) -> tuple:
+    """Letzte 12 Monate: (wert, stichtag). Liegt ein Quartalsbericht nach dem letzten Jahresbericht, dann
+    Jahr + laufendes Jahr bis heute − gleicher Zeitraum im Vorjahr (so rechnen auch Profi-Terminals)."""
+    fy = fiscal_years(fl)
+    if not fy:
+        return None, None
+    last_fy = max(fy)
+    ytd = [(s, e) for (s, e) in fl if _d(e) > _d(last_fy) and 80 <= _len((s, e)) <= 290 and abs((_d(s) - _d(last_fy)).days) <= 10]
+    if not ytd:
+        return fy[last_fy], last_fy
+    s, e = max(ytd, key=lambda k: k[1])
+    L = _len((s, e))
+    prev = [(a, b) for (a, b) in fl if abs(_len((a, b)) - L) <= 10 and abs((_d(e) - _d(b)).days - 365) <= 10]
+    if not prev:
+        return fy[last_fy], last_fy
+    return fy[last_fy] + fl[(s, e)][0] - fl[prev[0]][0], e
+
+
+def latest_stock(st: dict) -> tuple:
+    if not st:
+        return None, None
+    e = max(st)
+    return st[e][0], e
+
+
+def _at(st: dict, e: str):
+    """Stichtagswert am Jahresende (±10 Tage für 52/53-Wochen-Jahre)."""
+    if e in st:
+        return st[e][0]
+    near = [k for k in st if abs((_d(k) - _d(e)).days) <= 10]
+    return st[near[0]][0] if near else None
+
+
+def _debt(S: dict, e: str | None):
+    """Finanzschulden inkl. Leasing am Stichtag (Definition wie bei StockAnalysis/S&P: Anleihen, Kredite, Leasing)."""
+    g = (lambda k: _at(S[k], e)) if e else (lambda k: latest_stock(S[k])[0])
+    lt, ltc, lta = g("ltd"), g("ltdc"), g("ltd_all")
+    core = (lt or 0) + (ltc or 0) if (lt is not None or ltc is not None) else lta
+    if core is None and g("std") is None and g("opl") is None and g("opln") is None:
+        return None
+    lease = g("opl") if g("opl") is not None else (g("opln") or 0) + (g("oplc") or 0)
+    return (core or 0) + (g("std") or 0) + (lease or 0)
+
+
+def sec_part(facts: dict) -> dict | None:
+    """us-gaap-Fakten → letzte 12 Monate, Bilanz heute, Jahresverlauf (bis 11 Jahre)."""
+    F = {k: flows(facts, t) for k, t in FLOW.items()}
+    S = {k: stocks(facts, t) for k, t in STOCK.items()}
+    if not F["rev"] and not F["ni"]:
+        return None
+    out: dict = {"src": "SEC"}
+    T = {}
+    for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da"):
+        v, e = ttm(F[k])
+        if v is not None:
+            T[k] = v
+            if k == "rev":
+                out["ttm_end"] = e
+    out["ttm"] = T
+    cash, ce = latest_stock(S["cash"])
+    sti = latest_stock(S["sti"])[0]
+    out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, None), "eq": latest_stock(S["eq"])[0], "end": ce}
+    years = sorted(fiscal_years(F["rev"]) or fiscal_years(F["ni"]))[-11:]
+    H: dict = {"y": [e[:10] for e in years]}
+    for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da", "eps", "sh"):
+        fy = fiscal_years(F[k])
+        H[k] = [next((v for ee, v in fy.items() if abs((_d(ee) - _d(e)).days) <= 10), None) for e in years]
+    for k in ("cash", "sti", "eq"):
+        H[k] = [_at(S[k], e) for e in years]
+    H["debt"] = [_debt(S, e) for e in years]
+    out["hist"] = H
+    return out
+
+
+# ------------------------------------------------------------------ Kennzahlen
+def _div(a, b):
+    return a / b if a is not None and b not in (None, 0) else None
+
+
+def _tax_rate(tax, pretax):
+    r = _div(tax, pretax)
+    return min(max(r, 0.0), 0.35) if r is not None and pretax and pretax > 0 else 0.21
+
+
+def roic(oi, tax, pretax, debt, eq, cash, sti):
+    """Kapitalrendite: operatives Ergebnis nach Steuern ÷ investiertes Kapital (Schulden + Eigenkapital − Barmittel)."""
+    if oi is None or eq is None:
+        return None
+    ic = (debt or 0) + eq - (cash or 0) - (sti or 0)
+    return _div(oi * (1 - _tax_rate(tax, pretax)), ic) if ic > 0 else None
+
+
+def hist_metrics(H: dict) -> dict:
+    """Verläufe je Geschäftsjahr: operative Marge, ROIC, freier Cashflow (auch nach Aktienvergütung), Aktienanzahl."""
+    n = len(H.get("y", []))
+    g = lambda k, i: (H.get(k) or [None] * n)[i]
+    om, ro, fcf, fcfs = [], [], [], []
+    for i in range(n):
+        om.append(_div(g("oi", i), g("rev", i)))
+        ro.append(roic(g("oi", i), g("tax", i), g("pretax", i), g("debt", i), g("eq", i), g("cash", i), g("sti", i)))
+        f = g("ocf", i) - (g("capex", i) or 0) if g("ocf", i) is not None else None
+        fcf.append(f)
+        fcfs.append(f - (g("sbc", i) or 0) if f is not None else None)
+    return {"y": [y[:4] for y in H.get("y", [])], "om": om, "roic": ro, "fcf": fcf, "fcf_sbc": fcfs, "sh": H.get("sh")}
+
+
+def ntm_eps_series(q: list, est_next4: float | None) -> list:
+    """Bereinigter Gewinn je Aktie der folgenden 4 Quartale für jedes Quartalsdatum: [[datum, eps_12m]].
+    q = [[datum, tatsächlich], …] aufsteigend. Fehlen Folgequartale (jüngste Zeit), wird mit dem Konsens aufgefüllt."""
+    out = []
+    for i, (d0, _) in enumerate(q):
+        nxt = [a for _, a in q[i + 1:i + 5]]
+        if len(nxt) == 4:
+            out.append([d0, sum(nxt)])
+        elif est_next4 is not None and len(nxt) < 4:
+            out.append([d0, sum(nxt) + est_next4 * (4 - len(nxt)) / 4])
+    return out
+
+
+def fwd_pe_history(pxm: dict | None, q: list, est_next4: float | None, years: int) -> dict | None:
+    """Ø Forward-KGV der letzten `years` Jahre (Monatskurs ÷ Gewinn je Aktie der folgenden 12 Monate).
+    Nur wenn ≥ 80 % der Monate einen positiven Gewinn haben – sonst nicht aussagekräftig (None)."""
+    if not pxm or not q or len(q) < 6:
+        return None
+    y0, m0 = map(int, pxm["m0"].split("-"))
+    months = [(date(y0 + (m0 - 1 + i) // 12, (m0 - 1 + i) % 12 + 1, 28), c) for i, c in enumerate(pxm["c"])]
+    end = months[-1][0]
+    start = date(end.year - years, end.month, 28)
+    ser = ntm_eps_series(q, est_next4)
+    if not ser:
+        return None
+    vals, n = [], 0
+    for d, c in months:
+        if d <= start or c is None:
+            continue
+        n += 1
+        prev = [e for dd, e in ser if _d(dd) <= d]   # Stand nach der letzten Meldung vor diesem Monat
+        if not prev:
+            continue
+        e = prev[-1]
+        if e > 0:
+            pe = c / e
+            if 0 < pe < 500:
+                vals.append(pe)
+    if n < years * 12 * 0.8 or len(vals) < n * 0.8:
+        return None
+    return {"avg": round(statistics.fmean(vals), 2), "med": round(statistics.median(vals), 2), "n": len(vals)}
+
+
+def derive(sec: dict | None, yh: dict) -> dict:
+    """Alle Kennzahlen aus SEC-Teil (oder Yahoo-Berichten außerhalb der USA) und Yahoo-Teil."""
+    src = sec or yh.get("stmt") or {}
+    T, B = src.get("ttm", {}), src.get("bal", {})
+    fx = yh.get("fx") or 1.0                 # Berichtswährung → Kurswährung
+    mc = yh.get("mc")
+    out: dict = {"src": src.get("src"), "ttm_end": src.get("ttm_end"), "cur": yh.get("cur"), "mc": _r(mc), "rev_ttm": _r(T.get("rev"))}
+    # Wachstum (Konsens)
+    est = yh.get("est") or {}
+    out["rev_g1"] = _g(est.get("rev1"), est.get("rev0"))
+    out["eps_g1"] = _g(est.get("eps1"), est.get("eps0"))
+    tr = yh.get("trend") or {}
+    out["eps_rev90"] = _g(tr.get("now"), tr.get("d90"))
+    out["n_an"] = est.get("n")
+    # Bewertung
+    fpe = yh.get("fpe")
+    out["fpe"] = round(fpe, 2) if fpe and 0 < fpe < 500 else None
+    q, e4 = yh.get("q") or [], est.get("eps_next4")
+    for yrs in (5, 10):
+        h = fwd_pe_history(yh.get("pxm"), q, e4, yrs)
+        if h:
+            out[f"fpe{yrs}"] = h["avg"]
+    if out["fpe"] and out.get("fpe5"):
+        out["fpe_vs5"] = round(out["fpe"] / out["fpe5"] - 1, 4)
+    fcf = T["ocf"] - (T.get("capex") or 0) if T.get("ocf") is not None else None
+    fcf_s = fcf - (T.get("sbc") or 0) if fcf is not None else None
+    out["fcf"], out["fcf_sbc"] = _r(fcf), _r(fcf_s)
+    out["sbc_share"] = round(T["sbc"] / fcf, 4) if T.get("sbc") is not None and fcf and fcf > 0 else None
+    out["p_fcf"] = _ratio(mc, fcf, fx)
+    out["fcf_yield"] = round(1 / out["p_fcf"], 4) if out["p_fcf"] else None
+    ebitda = T["oi"] + T["da"] if T.get("oi") is not None and T.get("da") is not None else None
+    debt, cash, sti = B.get("debt"), B.get("cash"), B.get("sti")
+    netcash = (cash or 0) + (sti or 0) - (debt or 0) if cash is not None and debt is not None else None
+    out["ebitda"], out["netcash"] = _r(ebitda), _r(netcash)
+    if mc and netcash is not None and ebitda:
+        ev = mc - netcash * fx
+        out["ev_ebitda"] = round(ev / (ebitda * fx), 2) if ebitda > 0 else None
+    if netcash is not None and netcash < 0 and ebitda and ebitda > 0:
+        out["netdebt_ebitda"] = round(-netcash / ebitda, 2)
+    g2 = _cagr(est.get("eps1"), est.get("eps_prev"), 2)     # erwartetes Gewinnwachstum p. a. vom letzten bis zum nächsten Geschäftsjahr
+    out["peg"] = round(out["fpe"] / (g2 * 100), 2) if out["fpe"] and g2 and g2 > 0 else None
+    # Qualität
+    out["om"] = _r4(_div(T.get("oi"), T.get("rev")))
+    out["roic"] = _r4(roic(T.get("oi"), T.get("tax"), T.get("pretax"), debt, B.get("eq"), cash, sti))
+    out["hist"] = hist_metrics(src.get("hist") or {})
+    sh = [x for x in (out["hist"].get("sh") or []) if x]
+    out["sh3"] = _r4(sh[-1] / sh[-4] - 1) if len(sh) >= 4 and sh[-4] > 0 else None
+    # Banken/Versicherungen
+    out["fin"] = bool(yh.get("fin"))
+    if out["fin"]:
+        out["pb"] = yh.get("pb")
+        out["roe"] = _r4(_div(T.get("ni"), B.get("eq")))
+    out["flags"] = flags(out, yh)
+    return out
+
+
+def flags(o: dict, yh: dict) -> list:
+    """Plausibilitätsprüfung: auffällige Werte werden markiert statt stillschweigend übernommen."""
+    f = []
+    if o.get("om") is not None and not -1 <= o["om"] <= 1:
+        f.append("om_unplausibel")
+    ysh = yh.get("y_fcf")                    # Gegenprobe: freier Cashflow SEC ↔ Yahoo
+    if o.get("src") == "SEC" and ysh and o.get("fcf") and abs(o["fcf"] / ysh - 1) > .05:
+        f.append("fcf_sec_yahoo_abweichung")
+    yrev, rev = yh.get("y_rev"), o.get("rev_ttm")
+    if o.get("src") == "SEC" and yrev and rev and abs(rev / yrev - 1) > .05:
+        f.append("umsatz_sec_yahoo_abweichung")
+    return f
+
+
+def _g(a, b):
+    return round(a / b - 1, 4) if a is not None and b not in (None, 0) and b > 0 else None
+
+
+def _cagr(a, b, n):
+    return (a / b) ** (1 / n) - 1 if a and b and a > 0 and b > 0 else None
+
+
+def _ratio(mc, x, fx):
+    return round(mc / (x * fx), 2) if mc and x and x > 0 else None
+
+
+def _r(v):
+    return None if v is None else round(v)
+
+
+def _r4(v):
+    return None if v is None or not math.isfinite(v) else round(v, 4)
+
+
+# ------------------------------------------------------------------ Yahoo
+FIN_IND = ("bank", "insurance", "capital markets", "credit services", "asset management", "mortgage")
+
+
+def _est_row(df, key):
+    try:
+        return df.loc[key]
+    except Exception:
+        return None
+
+
+def _num(v):
+    try:
+        v = float(v)
+        return v if math.isfinite(v) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def yahoo_part(t: str, need_stmt: bool) -> dict:
+    """Kurs, Börsenwert, Forward-KGV, Konsens (Umsatz/Gewinn dieses und nächstes Jahr), Schätzungsänderung,
+    bereinigter Gewinn je Quartal (bis 12 Jahre), Monatskurse; außerhalb der USA auch die Berichte."""
+    import yfinance as yf
+    tk = yf.Ticker(t)
+    info = tk.get_info() or {}
+    yh: dict = {"cur": info.get("currency"), "mc": _num(info.get("marketCap")), "fpe": _num(info.get("forwardPE")),
+                "pb": _num(info.get("priceToBook")), "sec": info.get("sector"), "ind": info.get("industry")}
+    ind = str(info.get("industry") or "").lower()
+    yh["fin"] = info.get("sector") == "Financial Services" and any(w in ind for w in FIN_IND)
+    fc = info.get("financialCurrency")
+    if fc and yh["cur"] and fc != yh["cur"]:
+        try:
+            r = tk_rate(fc, yh["cur"])
+            if r:
+                yh["fx"] = r
+        except Exception:
+            pass
+    est = {}
+    try:
+        ee = tk.get_earnings_estimate()
+        r0, r1 = _est_row(ee, "0y"), _est_row(ee, "+1y")
+        est["eps0"], est["eps1"] = _num(r0["avg"]) if r0 is not None else None, _num(r1["avg"]) if r1 is not None else None
+        est["n"] = int(_num(r1["numberOfAnalysts"]) or 0) if r1 is not None else None
+        est["eps_prev"] = _num(r0["yearAgoEps"]) if r0 is not None and "yearAgoEps" in r0.index else None
+        q0, q1 = _est_row(ee, "0q"), _est_row(ee, "+1q")
+        if q0 is not None and q1 is not None and est.get("eps1") is not None:   # nächste 4 Quartale ≈ 2 Quartale + halbes Folgejahr
+            est["eps_next4"] = (_num(q0["avg"]) or 0) + (_num(q1["avg"]) or 0) + est["eps1"] / 2
+    except Exception:
+        pass
+    try:
+        re_ = tk.get_revenue_estimate()
+        r0, r1 = _est_row(re_, "0y"), _est_row(re_, "+1y")
+        est["rev0"], est["rev1"] = _num(r0["avg"]) if r0 is not None else None, _num(r1["avg"]) if r1 is not None else None
+    except Exception:
+        pass
+    yh["est"] = est
+    try:
+        tr = _est_row(tk.get_eps_trend(), "+1y")
+        if tr is not None:
+            yh["trend"] = {"now": _num(tr["current"]), "d90": _num(tr["90daysAgo"])}
+    except Exception:
+        pass
+    try:
+        ed = tk.get_earnings_dates(limit=60)
+        q = [[str(ix)[:10], _num(r.get("Reported EPS"))] for ix, r in ed.iterrows()] if ed is not None else []
+        yh["q"] = sorted([x for x in q if x[1] is not None])
+    except Exception:
+        yh["q"] = []
+    try:
+        h = tk.history(period="12y", interval="1mo", auto_adjust=False)["Close"].dropna()
+        h = h[h.index.day == 1] if len(h) else h
+        yh["pxm"] = {"m0": h.index[0].strftime("%Y-%m"), "c": [round(float(v), 4) for v in h]} if len(h) else None
+    except Exception:
+        yh["pxm"] = None
+    try:                                     # Gegenprobe und Ersatz außerhalb der USA: Yahoo-Berichte (4 Quartale = letzte 12 Monate)
+        st = yahoo_stmt(tk)
+        if st:
+            yh["y_rev"], yh["y_fcf"] = st["ttm"].get("rev"), (st["ttm"]["ocf"] - (st["ttm"].get("capex") or 0)) if st["ttm"].get("ocf") is not None else None
+            if need_stmt:
+                yh["stmt"] = st
+    except Exception:
+        pass
+    return yh
+
+
+def tk_rate(a: str, b: str) -> float | None:
+    import yfinance as yf
+    h = yf.Ticker(f"{a}{b}=X").history(period="5d")["Close"].dropna()
+    return float(h.iloc[-1]) if len(h) else None
+
+
+Y_ROWS = {"rev": ("TotalRevenue", "OperatingRevenue"), "oi": ("OperatingIncome", "TotalOperatingIncomeAsReported"),
+          "ni": ("NetIncomeCommonStockholders", "NetIncome"), "pretax": ("PretaxIncome",), "tax": ("TaxProvision",),
+          "da": ("ReconciledDepreciation", "DepreciationAndAmortization", "DepreciationAmortizationDepletion"),
+          "ocf": ("OperatingCashFlow",), "capex": ("CapitalExpenditure",), "sbc": ("StockBasedCompensation",), "sh": ("DilutedAverageShares",),
+          "eps": ("DilutedEPS",)}
+Y_BAL = {"cash": ("CashAndCashEquivalents",), "sti": ("OtherShortTermInvestments", "ShortTermInvestments"),
+         "debt": ("TotalDebt",), "eq": ("StockholdersEquity", "CommonStockEquity")}
+
+
+def _yrow(df, keys):
+    for k in keys:
+        if df is not None and k in df.index:
+            return df.loc[k]
+    return None
+
+
+def yahoo_stmt(tk) -> dict | None:
+    qi, qc, qb = tk.quarterly_income_stmt, tk.quarterly_cashflow, tk.quarterly_balance_sheet
+    ai, ac, ab = tk.get_income_stmt(), tk.get_cashflow(), tk.get_balance_sheet()
+    T = {}
+    for k, keys in Y_ROWS.items():
+        if k in ("sh", "eps"):
+            continue
+        r = _yrow(qi if k in ("rev", "oi", "ni", "pretax", "tax", "da") else qc, keys)
+        if r is None and k == "da":
+            r = _yrow(qc, keys)
+        if r is not None:
+            v = [_num(x) for x in list(r.values)[:4]]
+            if len(v) == 4 and all(x is not None for x in v):
+                T[k] = sum(v) * (-1 if k == "capex" else 1)
+    if not T:
+        return None
+    B = {}
+    for k, keys in Y_BAL.items():
+        r = _yrow(qb, keys)
+        if r is not None:
+            B[k] = _num(r.values[0])
+    H: dict = {"y": [str(c)[:10] for c in reversed(list(ai.columns))]} if ai is not None and len(ai.columns) else {"y": []}
+    for k, keys in Y_ROWS.items():
+        df = ai if k in ("rev", "oi", "ni", "pretax", "tax", "da", "sh", "eps") else ac
+        r = _yrow(df, keys)
+        if r is None and k == "da":
+            r = _yrow(ac, keys)
+        H[k] = [(_num(x) * (-1 if k == "capex" and _num(x) is not None else 1)) if _num(x) is not None else None for x in reversed(list(r.values))] if r is not None else [None] * len(H["y"])
+    for k, keys in Y_BAL.items():
+        r = _yrow(ab, keys)
+        H[k] = [_num(x) for x in reversed(list(r.values))] if r is not None else [None] * len(H["y"])
+    return {"src": "Yahoo", "ttm": T, "bal": B, "hist": H, "ttm_end": str(qi.columns[0])[:10] if qi is not None and len(qi.columns) else None}
+
+
+# ------------------------------------------------------------------ Lauf
+def one(t: str, cik: int | None) -> dict | None:
+    sec = None
+    if cik:
+        import requests
+        from .earnfast import _sec_ua
+        r = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cik):010d}.json", headers=_sec_ua(), timeout=40)
+        if r.status_code == 200:
+            sec = sec_part(r.json().get("facts", {}).get("us-gaap", {}))
+    yh = yahoo_part(t, need_stmt=sec is None)
+    o = derive(sec, yh)
+    o["sec"], o["ind"] = yh.get("sec"), yh.get("ind")
+    if o["fpe"]:
+        o["fpe_log"] = [[time.strftime("%Y-%m-%d"), o["fpe"]]]
+    return o
+
+
+def combine(parts: list[Path], prev: Path | None) -> dict:
+    """Teile zusammenführen, das wöchentliche Forward-KGV fortschreiben, Branchen-Mediane berechnen."""
+    old = {}
+    if prev and prev.exists():
+        try:
+            old = json.loads(prev.read_text()).get("by", {})
+        except Exception:
+            old = {}
+    by: dict = {}
+    for p in parts:
+        by.update(json.loads(p.read_text()))
+    for t, o in by.items():                  # echtes Forward-KGV über die Zeit (eigene Aufzeichnung, höchstens 10 Jahre wöchentlich)
+        log = (old.get(t) or {}).get("fpe_log") or []
+        new = o.get("fpe_log") or []
+        if new and (not log or log[-1][0] != new[-1][0]):
+            log = log + new
+        o["fpe_log"] = log[-520:]
+    for t, o in old.items():
+        by.setdefault(t, o)
+    med: dict = {}
+    for key in ("ind", "sec"):
+        groups: dict = {}
+        for o in by.values():
+            if o.get(key):
+                groups.setdefault(o[key], []).append(o)
+        for g, xs in groups.items():
+            if len(xs) < 8:
+                continue
+            m = {}
+            for k in ("fpe", "p_fcf", "ev_ebitda", "om", "roic"):
+                v = [x[k] for x in xs if x.get(k) is not None]
+                if len(v) >= 8:
+                    m[k] = round(statistics.median(v), 4)
+            med[f"{key}:{g}"] = m
+    return {"generated": time.strftime("%Y-%m-%d"), "n": len(by), "med": med, "by": by}
+
+
+def main(argv=None) -> int:
+    from .earnfast import ciks
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tickers")
+    ap.add_argument("--shard", type=int, default=0)
+    ap.add_argument("--shards", type=int, default=1)
+    ap.add_argument("--combine")
+    ap.add_argument("--prev")
+    a = ap.parse_args(argv)
+    if a.combine:
+        res = combine(sorted(Path(a.combine).glob("vc_part_*.json")), Path(a.prev) if a.prev else None)
+        dst = ROOT / "site" / "data" / "vc.json"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(json.dumps(res, separators=(",", ":")))
+        print(f"vc.json: {res['n']} Aktien, {len(res['med'])} Branchen")
+        return 0
+    cm = ciks()
+    if a.tickers:
+        ts = a.tickers.split(",")
+    else:
+        uni = json.loads((ROOT / "site" / "data" / "fund.json").read_text()).get("by", {}) if (ROOT / "site" / "data" / "fund.json").exists() else {}
+        ts = sorted(uni or cm)[a.shard::a.shards]
+    out, t0 = {}, time.time()
+    for i, t in enumerate(ts):
+        for attempt in range(3):
+            try:
+                o = one(t, cm.get(t))
+                if o:
+                    out[t] = o
+                break
+            except Exception as exc:
+                if "429" in str(exc) or "Too Many" in str(exc):
+                    time.sleep(20 * (attempt + 1))
+                else:
+                    print(f"{t}: {exc!r}")
+                    break
+        time.sleep(0.25)
+        if i % 50 == 0:
+            print(f"{i}/{len(ts)} · {len(out)} · {time.time() - t0:.0f} s", flush=True)
+    name = "vc_sample.json" if a.tickers else f"vc_part_{a.shard}.json"
+    Path(name).write_text(json.dumps(out, separators=(",", ":"), default=str))
+    if a.tickers:
+        for t, o in out.items():
+            print(t, json.dumps({k: v for k, v in o.items() if k not in ("hist", "fpe_log")}, default=str), flush=True)
+            print("   Verlauf", json.dumps(o.get("hist"), default=str), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,83 @@
+"""Bewertung & Qualität: Rechenwege mit künstlichen SEC-Daten prüfen (ohne Netz)."""
+from backend import valuecheck as V
+
+
+def fact(start, end, val, form="10-K", filed="2026-02-01"):
+    d = {"end": end, "val": val, "form": form, "filed": filed}
+    if start:
+        d["start"] = start
+    return d
+
+
+def facts(**tags):
+    return {t: {"units": {"USD": rows}} for t, rows in tags.items()}
+
+
+def test_ttm_jahr_plus_laufendes_jahr_minus_vorjahr():
+    f = facts(Revenues=[fact("2024-10-01", "2025-09-30", 400.0), fact("2025-10-01", "2025-12-31", 120.0, "10-Q"),
+                        fact("2024-10-01", "2024-12-31", 100.0, "10-Q")])
+    v, e = V.ttm(V.flows(f, ("Revenues",)))
+    assert v == 420.0 and e == "2025-12-31"            # 400 + 120 − 100
+
+
+def test_ttm_nur_jahr_wenn_kein_quartal():
+    f = facts(Revenues=[fact("2025-01-01", "2025-12-31", 500.0)])
+    assert V.ttm(V.flows(f, ("Revenues",))) == (500.0, "2025-12-31")
+
+
+def test_korrektur_gewinnt():
+    f = facts(Revenues=[fact("2025-01-01", "2025-12-31", 500.0, filed="2026-02-01"), fact("2025-01-01", "2025-12-31", 510.0, "10-K/A", "2026-05-01")])
+    assert V.ttm(V.flows(f, ("Revenues",)))[0] == 510.0
+
+
+def test_schulden_inklusive_leasing():
+    f = facts(LongTermDebtNoncurrent=[fact(None, "2025-12-31", 80.0)], LongTermDebtCurrent=[fact(None, "2025-12-31", 20.0)],
+              OperatingLeaseLiability=[fact(None, "2025-12-31", 15.0)], CommercialPaper=[fact(None, "2025-12-31", 5.0)])
+    S = {k: V.stocks(f, t) for k, t in V.STOCK.items()}
+    assert V._debt(S, None) == 120.0
+
+
+def test_kennzahlen_aus_sec():
+    y = ("2024-01-01", "2024-12-31")
+    f = facts(Revenues=[fact(*y, 1000.0)], OperatingIncomeLoss=[fact(*y, 250.0)], NetIncomeLoss=[fact(*y, 200.0)],
+              IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest=[fact(*y, 260.0)],
+              IncomeTaxExpenseBenefit=[fact(*y, 52.0)], NetCashProvidedByUsedInOperatingActivities=[fact(*y, 300.0)],
+              PaymentsToAcquirePropertyPlantAndEquipment=[fact(*y, 50.0)], ShareBasedCompensation=[fact(*y, 40.0)],
+              DepreciationDepletionAndAmortization=[fact(*y, 60.0)], CashAndCashEquivalentsAtCarryingValue=[fact(None, "2024-12-31", 400.0)],
+              LongTermDebt=[fact(None, "2024-12-31", 100.0)], StockholdersEquity=[fact(None, "2024-12-31", 900.0)])
+    sec = V.sec_part(f)
+    o = V.derive(sec, {"mc": 5000.0, "fpe": 20.0, "est": {"rev0": 1100.0, "rev1": 1210.0, "eps0": 2.0, "eps1": 2.42, "eps_prev": 2.0},
+                       "trend": {"now": 2.42, "d90": 2.2}})
+    assert o["om"] == 0.25
+    assert o["fcf"] == 250 and o["fcf_sbc"] == 210 and o["p_fcf"] == 20.0
+    assert o["netcash"] == 300 and o["ev_ebitda"] == round((5000 - 300) / 310, 2)
+    assert o["rev_g1"] == 0.1 and o["eps_g1"] == 0.21 and o["eps_rev90"] == 0.1
+    assert o["roic"] == round(250 * (1 - 0.2) / (100 + 900 - 400), 4)
+    assert o["peg"] == round(20 / (((2.42 / 2.0) ** .5 - 1) * 100), 2)
+    assert o["flags"] == []
+
+
+def test_fehlende_werte_bleiben_leer():
+    o = V.derive(None, {"mc": 100.0})
+    assert o["fcf"] is None and o["p_fcf"] is None and o.get("ev_ebitda") is None
+    assert o["rev_g1"] is None and o["peg"] is None and o["om"] is None
+
+
+def test_forward_kgv_nachbildung():
+    # 4 Jahre Quartale mit je 1,00 € Gewinn → Gewinn der folgenden 12 Monate = 4 €; Kurs konstant 80 € → Forward-KGV 20
+    q = []
+    for y in range(2015, 2027):
+        for m in (2, 5, 8, 11):
+            q.append([f"{y}-{m:02d}-01", 1.0])
+    pxm = {"m0": "2015-01", "c": [80.0] * (12 * 12)}
+    h = V.fwd_pe_history(pxm, q, 4.0, 5)
+    assert h and h["avg"] == 20.0
+
+
+def test_forward_kgv_ohne_genug_daten_leer():
+    assert V.fwd_pe_history({"m0": "2025-01", "c": [10.0] * 12}, [["2025-02-01", 1.0]] * 3, 4.0, 5) is None
+
+
+def test_plausibilitaet_markiert():
+    o = {"om": 3.0, "src": "SEC", "fcf": 100, "rev_ttm": 1000}
+    assert set(V.flags(o, {"y_fcf": 150, "y_rev": 1000})) == {"om_unplausibel", "fcf_sec_yahoo_abweichung"}
