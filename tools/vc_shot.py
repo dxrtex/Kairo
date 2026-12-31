@@ -60,7 +60,7 @@ async def shots(url: str) -> list[str]:
             print(name, "fotografiere", pick, flush=True)
             for t in pick:
                 await pg.evaluate(f"state.coTab = 'v'; save(); ctOpen({t!r}, {t!r})")
-                await pg.wait_for_timeout(3500)
+                await pg.wait_for_timeout(6000)
                 print(name, t, "Unternehmens-Kästen:", await pg.evaluate("[...document.querySelectorAll('[id=ctCo]')].map(x => x.dataset.t + (x.offsetParent ? '' : ' (versteckt)'))"), flush=True)
                 el = await pg.query_selector(f'[id=ctCo][data-t="{t}"]')
                 if not el or not await el.query_selector(".vc"):

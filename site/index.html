@@ -16224,7 +16224,9 @@ const vcOf = t => { const v = getJson("vc.json"); return v && v.by ? v.by[t] || 
 function vcMed(o) { const M = (getJson("vc.json") || {}).med || {}, a = o && o.ind && M["ind:" + o.ind], b = o && o.sec && M["sec:" + o.sec];
   return a && Object.keys(a).length >= 3 ? [a, "Branche"] : b ? [b, "Sektor"] : [{}, ""]; }
 const VC_FLAG = { om_unplausibel: "Operative Marge außerhalb von ±100 % – Wert prüfen", fcf_sec_yahoo_abweichung: "Freier Cashflow: SEC und Yahoo weichen mehr als 5 % ab (Kairo zeigt die SEC-Zahl)",
-  umsatz_sec_yahoo_abweichung: "Umsatz: SEC und Yahoo weichen mehr als 5 % ab (Kairo zeigt die SEC-Zahl)", forward_kgv_yahoo_abweichung: "Forward-KGV: Yahoo (nächstes Geschäftsjahr) und eigene Rechnung (nächste 12 Monate) weichen mehr als 25 % ab" };
+  umsatz_sec_yahoo_abweichung: "Umsatz: SEC und Yahoo weichen mehr als 5 % ab (Kairo zeigt die SEC-Zahl)", forward_kgv_yahoo_abweichung: "Forward-KGV: Yahoo (nächstes Geschäftsjahr) und eigene Rechnung (nächste 12 Monate) weichen mehr als 25 % ab",
+  berichte_veraltet: "Berichtszahlen älter als 6 Monate (Firma meldet nur jährlich) – die Werte der letzten 12 Monate sind entsprechend alt",
+  wenige_analysten: "Weniger als 3 Analysten – Konsens-Werte (Umsatz/Gewinn nächstes Jahr, Forward-KGV, PEG) wenig belastbar" };
 const VC_FILL = { oi: "operatives Ergebnis", da: "Abschreibungen", sbc: "Aktienvergütung" };
 function vcSpark(L, isPct) { const P = (L || []).map((v, i) => [i, v]).filter(x => x[1] != null && isFinite(x[1])).slice(-6); if (P.length < 3) return "";
   const v = P.map(x => x[1]), lo = Math.min(...v), hi = Math.max(...v), n = P.length, up = v[n - 1] >= v[0];

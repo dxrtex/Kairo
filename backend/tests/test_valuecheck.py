@@ -54,7 +54,7 @@ def test_kennzahlen_aus_sec():
     assert o["rev_g1"] == 0.1 and o["eps_g1"] == 0.21 and o["eps_rev90"] == 0.1
     assert o["roic"] == round(250 * (1 - 0.2) / (100 + 900 - 400), 4)
     assert o["peg"] == round(20 / (((2.42 / 2.0) ** .5 - 1) * 100), 2)
-    assert o["flags"] == []
+    assert o["flags"] == ["berichte_veraltet"]          # Testdaten von 2024 → älter als 200 Tage
 
 
 def test_fehlende_werte_bleiben_leer():
@@ -103,3 +103,16 @@ def test_schlank_fuer_die_app():
           "by": {"AAA": {"fpe": 20.0, "om": None, "hist": {"y": ["2025"]}, "fpe_log": [["2026-12-31", 20.0]], "flags": ["x"], "yahoo_fill": []}}}
     s, d = V.slim(vc)
     assert s["by"]["AAA"] == {"fpe": 20.0, "fl": ["x"]} and d["AAA"]["hist"] == {"y": ["2025"]} and s["med"]
+
+
+def test_berichtswaehrung_nicht_gemischt():
+    # ausländische Firma meldet in JPY, einzelne Werte zusätzlich in USD – Kairo darf sie nicht mischen
+    f = {"Revenues": {"units": {"JPY": [fact("2025-04-01", "2026-03-31", 1000.0), fact("2024-04-01", "2025-03-31", 900.0)], "USD": [fact("2025-04-01", "2026-03-31", 7.0)]}},
+         "NetIncomeLoss": {"units": {"JPY": [fact("2025-04-01", "2026-03-31", 100.0)], "USD": [fact("2025-04-01", "2026-03-31", 0.7)]}},
+         "StockholdersEquity": {"units": {"JPY": [fact(None, "2026-03-31", 1000.0)]}}}
+    sec = V.sec_part(f)
+    assert sec["fcur"] == "JPY" and sec["ttm"]["rev"] == 1000.0 and sec["ttm"]["ni"] == 100.0
+
+
+def test_wenige_analysten_markiert():
+    assert "wenige_analysten" in V.flags({"n_an": 1}, {})

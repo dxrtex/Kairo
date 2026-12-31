@@ -74,12 +74,23 @@ def _d(s: str) -> date:
     return date.fromisoformat(s[:10])
 
 
-def _rows(facts: dict, tag: str) -> list:
+def report_currency(facts: dict) -> str:
+    """Berichtswährung = die Währung mit den meisten Werten bei Umsatz, Gewinn und Bilanzsumme. Ausländische Firmen melden
+    manchmal einzelne Werte zusätzlich in USD (Umrechnung) – ohne feste Währung würden Yen und Dollar gemischt (Nomura 31.12.2026)."""
+    cnt: dict = {}
+    for tag in ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "NetIncomeLoss", "Assets", "StockholdersEquity"):
+        for u, rows in ((facts.get(tag) or {}).get("units") or {}).items():
+            if "/" not in u and u != "shares":
+                cnt[u] = cnt.get(u, 0) + len(rows)
+    return max(cnt, key=cnt.get) if cnt else "USD"
+
+
+def _rows(facts: dict, tag: str, cur: str = "USD") -> list:
     units = (facts.get(tag) or {}).get("units") or {}
-    for u in ("USD", "USD/shares", "shares"):
+    for u in (cur, f"{cur}/shares", "shares"):
         if u in units:
             return units[u]
-    return next(iter(units.values()), []) if units else []
+    return []
 
 
 def _latest(rows: list, key) -> dict:
@@ -97,19 +108,19 @@ def _latest(rows: list, key) -> dict:
     return best
 
 
-def flows(facts: dict, tags: tuple) -> dict:
+def flows(facts: dict, tags: tuple, cur: str = "USD") -> dict:
     """{(start, end): (wert, eingereicht)} aller Zeiträume (Quartal, Halbjahr, 9 Monate, Jahr), Tags zusammengeführt."""
     out: dict = {}
     for tag in tags:
-        for k, (f, v, _) in _latest(_rows(facts, tag), lambda u: (u["start"], u["end"]) if u.get("start") else None).items():
+        for k, (f, v, _) in _latest(_rows(facts, tag, cur), lambda u: (u["start"], u["end"]) if u.get("start") else None).items():
             out.setdefault(k, (v, f))
     return out
 
 
-def stocks(facts: dict, tags: tuple) -> dict:
+def stocks(facts: dict, tags: tuple, cur: str = "USD") -> dict:
     out: dict = {}
     for tag in tags:
-        for k, (f, v, _) in _latest(_rows(facts, tag), lambda u: u["end"]).items():
+        for k, (f, v, _) in _latest(_rows(facts, tag, cur), lambda u: u["end"]).items():
             out.setdefault(k, (v, f))
     return out
 
@@ -169,8 +180,9 @@ def _debt(S: dict, e: str | None):
 
 def sec_part(facts: dict) -> dict | None:
     """us-gaap-Fakten → letzte 12 Monate, Bilanz heute, Jahresverlauf (bis 11 Jahre)."""
-    F = {k: flows(facts, t) for k, t in FLOW.items()}
-    S = {k: stocks(facts, t) for k, t in STOCK.items()}
+    cur = report_currency(facts)
+    F = {k: flows(facts, t, cur) for k, t in FLOW.items()}
+    S = {k: stocks(facts, t, cur) for k, t in STOCK.items()}
     if not F["rev"] and not F["ni"]:
         return None
     out: dict = {"src": "SEC"}
@@ -184,8 +196,7 @@ def sec_part(facts: dict) -> dict | None:
     if T.get("da") is None and T.get("dep") is not None:        # Abschreibungen getrennt gemeldet (Sachanlagen + immaterielle)
         T["da"] = T["dep"] + (T.get("amort") or 0)
     out["ttm"] = T
-    out["fcur"] = next((c for c in ("USD", "EUR", "JPY", "GBP", "CHF", "CAD", "TWD", "KRW", "DKK", "SEK")
-                        if c in ((facts.get("Revenues") or facts.get("RevenueFromContractWithCustomerExcludingAssessedTax") or facts.get("NetIncomeLoss") or {}).get("units") or {})), None)
+    out["fcur"] = cur
     cash, ce = latest_stock(S["cash"])
     sti = latest_stock(S["sti"])[0]
     out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, None), "eq": latest_stock(S["eq"])[0], "end": ce}
@@ -349,6 +360,14 @@ def derive(sec: dict | None, yh: dict) -> dict:
 def flags(o: dict, yh: dict) -> list:
     """Plausibilitätsprüfung: auffällige Werte werden markiert statt stillschweigend übernommen."""
     f = []
+    if o.get("ttm_end"):
+        try:
+            if (date.today() - _d(o["ttm_end"])).days > 200:
+                f.append("berichte_veraltet")
+        except ValueError:
+            pass
+    if o.get("n_an") is not None and o["n_an"] < 3:
+        f.append("wenige_analysten")
     if o.get("fpe") and o.get("fpe_ntm") and abs(o["fpe"] / o["fpe_ntm"] - 1) > .25:
         f.append("forward_kgv_yahoo_abweichung")
     if o.get("om") is not None and not -1 <= o["om"] <= 1:
