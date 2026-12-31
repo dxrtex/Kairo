@@ -2263,9 +2263,10 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 .ss-chart { margin: 14px 0 4px; } .ss-chart svg { width: 100%; height: 150px; display: block; } .ss-ld { color: var(--muted); font-size: 13px; padding: 20px 0; }
 .ss-rg { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .ss-rg button { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 3px 11px; font: inherit; font-size: 12.5px; cursor: pointer; } .ss-rg button.on { color: var(--text); border-color: var(--text); } .ss-rg span { margin-left: auto; font-weight: 650; font-size: 13px; }
 .ss-ax { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-.ss-ks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1px; margin-top: 14px; background: var(--line); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
-.ss-k { background: var(--card, var(--bg)); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; } .ss-k span { font-size: 12px; color: var(--muted); } .ss-k b { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; } .ss-k small { font-size: 11.5px; color: var(--muted); }
-@media (max-width: 640px) { .ss-px > b { font-size: 28px; } .ss-id h2 { font-size: 19px; } .ss-act .btn { display: none; } .ss-ks { grid-template-columns: repeat(2, 1fr); } }
+.ss-row { display: flex; gap: 10px; align-items: center; } .ss-row > .vseg { flex: 1; min-width: 0; }
+.ss-ks { display: flex; flex-wrap: wrap; margin-top: 14px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.ss-k { flex: 1 1 150px; box-shadow: 0 0 0 .5px var(--line); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; } .ss-k span { font-size: 12px; color: var(--muted); } .ss-k b { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; } .ss-k small { font-size: 11.5px; color: var(--muted); }
+@media (max-width: 640px) { .ss-px > b { font-size: 28px; } .ss-id h2 { font-size: 19px; } .ss-act .btn { display: none; } .ss-k { flex-basis: 40%; } }
 .strat-off .tab[data-sec="entry"], .strat-off .tab[data-sec="strat"], .strat-off .tab[data-sec="game"] { display: none !important; }
 .co-k { columns: 210px; column-gap: 28px; } .co-kg { break-inside: avoid; margin-bottom: 10px; }
 .co-kh { font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 0 2px; } .co-kr { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
@@ -10355,8 +10356,8 @@ function moneyHtml() {   // 24.11.2026: Aufteilung Welt-ETF / Strategie statt Sw
   moneyStrip = total ? `<button class="mstrip" data-mstrip><span>Vermögen <b>${eur(total)}</b></span>${isEtf != null ? `<span>ETF <b>${pct(isEtf, 0)}</b> · Aktien <b>${pct(1 - isEtf, 0)}</b></span>` : ""}</button>` : "";
   return `<div class="hcard money" id="hMoney">${hHead("Dein Geld", SEC_LINK("depot"), "Depot")}
     <div class="mrows">${total ? `<div class="mr"><span>Vermögen<em>${etfV != null ? `ETF ${eur(etfV)}` : ""}${etfV != null && depV != null ? " · " : ""}${depV != null ? `Aktien ${eur(depV)}` : ""}</em></span><b data-lpx="h:tot" data-v="${total.toFixed(2)}">${eur(total)}${depPL != null ? `<small class="${depPL >= 0 ? "up" : "down"}"> ${sgnPct(depPL, 1)}</small>` : ""}</b></div>` : ""}
-      ${isEtf != null ? `<div class="mr"><span>Aufteilung ETF / Strategie<em>Ziel ${pf.etf} / ${pf.trade} · ${Math.abs(gap) < 0.05 ? "passt – nichts zu tun" : jan ? `Januar: ausgleichen – ${eur(move)} ${gap > 0 ? "vom ETF ins Strategie-Depot" : "vom Strategie-Depot in den ETF"}` : `heute ${pct(Math.abs(gap), 0)} daneben · Ausgleich im Januar`}</em></span><b class="${Math.abs(gap) < 0.05 ? "" : "gold"}">${fmt(isEtf * 100, 0)} / ${fmt((1 - isEtf) * 100, 0)}</b></div>` : `<div class="mr"><span>Aufteilung Ziel<em>Welt-ETF / Strategie-Depot</em></span><b>${pf.etf} / ${pf.trade}</b></div>`}
-      ${pf.etf !== 70 ? `<div class="hw-row"><i class="vdot y"></i><span>Im Backtest war 70/30 am besten (Rendite zu Schwankung). Deine Einstellung: ${pf.etf}/${pf.trade}.</span><button class="hlink" data-pf70>Auf 70/30 ›</button></div>` : ""}
+      ${STRAT_OFF ? (depV > 0 && isEtf != null ? `<div class="mr"><span>Einzelaktien<em>nicht Teil des Plans (100 % Welt-ETF) – Erlöse nach und nach in den ETF</em></span><b>${pct(1 - isEtf, 0)}</b></div>` : "") : (isEtf != null ? `<div class="mr"><span>Aufteilung ETF / Strategie<em>Ziel ${pf.etf} / ${pf.trade} · ${Math.abs(gap) < 0.05 ? "passt – nichts zu tun" : jan ? `Januar: ausgleichen – ${eur(move)} ${gap > 0 ? "vom ETF ins Strategie-Depot" : "vom Strategie-Depot in den ETF"}` : `heute ${pct(Math.abs(gap), 0)} daneben · Ausgleich im Januar`}</em></span><b class="${Math.abs(gap) < 0.05 ? "" : "gold"}">${fmt(isEtf * 100, 0)} / ${fmt((1 - isEtf) * 100, 0)}</b></div>` : `<div class="mr"><span>Aufteilung Ziel<em>Welt-ETF / Strategie-Depot</em></span><b>${pf.etf} / ${pf.trade}</b></div>`)}
+      ${!STRAT_OFF && pf.etf !== 70 ? `<div class="hw-row"><i class="vdot y"></i><span>Im Backtest war 70/30 am besten (Rendite zu Schwankung). Deine Einstellung: ${pf.etf}/${pf.trade}.</span><button class="hlink" data-pf70>Auf 70/30 ›</button></div>` : ""}
     ${amp ? `<button class="mline" ${SEC_LINK("etf")}><i style="background:${amp[1]}"></i>ETF-Ampel: ${esc(amp[0])}${etm ? etm.lv === "g" ? " – Extra-Geld jetzt anlegen" : etm.lv === "r" ? " – Extra-Geld zurückhalten" : "" : ""} ›</button>` : ""}</div></div>`;
 }
 document.addEventListener("click", e => { if (!e.target.closest("[data-pf70]")) return; state.pf = { ...(state.pf || {}), etf: 70 }; save(); render(); });
@@ -12569,12 +12570,12 @@ function settingsHtml() {
   const tc = tpCfg(), ltN = (state.lt || []).length;
   return `<div class="section-title"><span>Selbstprüfung</span><span>alle Datenquellen auf einen Blick</span></div>
     <div class="card diag" id="diagBox" style="margin-bottom:18px">${diagHtml()}</div>
-    <div class="section-title"><span>Strategie</span><span>gilt für Heute, Scanner, Einstieg und Depot</span></div>
+    <div class="section-title"><span>${STRAT_OFF ? "Apps" : "Strategie"}</span><span>${STRAT_OFF ? "Verknüpfungen" : "gilt für Heute, Scanner, Einstieg und Depot"}</span></div>
     <div class="card set-trade" style="margin-bottom:18px">
-      <div class="set-row"><span><b>Aufteilung Welt-ETF / Strategie</b><small>Backtest 2016–2026 nach Steuer: 80/20 15,8 % · 70/30 18,2 % · 50/50 22,8 % p. a. – größter Rückgang 35 % · 36 % · 39 %</small></span>
+      ${STRAT_OFF ? "" : `<div class="set-row"><span><b>Aufteilung Welt-ETF / Strategie</b><small>Backtest 2016–2026 nach Steuer: 80/20 15,8 % · 70/30 18,2 % · 50/50 22,8 % p. a. – größter Rückgang 35 % · 36 % · 39 %</small></span>
         <em>70 / 30 · fest</em></div>
       <div class="set-row"><span><b>Betrag für das Strategie-Depot</b><small>daraus rechnet Kairo die Stückzahl je Aktie (gleich verteilt auf 10 Aktien)</small></span><input id="lfCap" class="set-in" type="number" inputmode="decimal" min="0" step="500" value="${Math.max(0, +state.lfCap || 5000)}"></div>
-      <div class="set-row"><span><b>Regel</b><small>Top 10 US-Aktien nach 12-Monats-Lauf (ohne letzten Monat) kaufen, behalten bis Platz 20, gleich gewichtet, Tausch im Januar, April, Juli, Oktober · kein Stop</small></span><em>fest</em></div>
+      <div class="set-row"><span><b>Regel</b><small>Top 10 US-Aktien nach 12-Monats-Lauf (ohne letzten Monat) kaufen, behalten bis Platz 20, gleich gewichtet, Tausch im Januar, April, Juli, Oktober · kein Stop</small></span><em>fest</em></div>`}
       <div class="set-row"><span><b>TradingView öffnen in</b><small>${tvMode() === "app" ? "der TradingView-App (mit deinem Konto und deinen Indikatoren) · zurück oben links über „◀ Kairo“" : "neuem Browser-Fenster"}</small></span>
         <span class="sp-seg tv-seg">${[["app", "App"], ["web", "Browser"]].map(([v, l]) => `<button class="${tvMode() === v ? "on" : ""}" data-tvmode="${v}">${l}</button>`).join("")}</span></div>
       ${tvMode() === "app" ? `<button class="set-row" data-tvtest><span><b>TradingView-App testen</b><small>öffnet Apple (AAPL) – kommt stattdessen der Browser, ist die App nicht installiert oder nicht angemeldet</small></span><em>Test ›</em></button>` : ""}
@@ -14007,7 +14008,7 @@ function renderMain() {
   const scrBtn = `<button class="${state.scrOn ? "on" : ""}" data-scron role="tab">Screener<small>${searchIdx ? fmt(searchIdx.length, 0) : "alle"}</small></button>`;
   const vseg = STRAT_OFF ? `<div class="vseg" role="tablist">${scrBtn}${SC_VIEWS.map(([v, l, sh]) => `<button class="${state.view === v && !state.scrOn ? "on" : ""}" data-view="${v}" role="tab"><span class="vl" data-s="${sh}">${l}</span><small>${cntOf(v)}</small></button>`).join("")}</div>` : `<div class="vseg" role="tablist">${SC_VIEWS.map(([v, l, sh]) => `<button class="${state.view === v && !state.scrOn ? "on" : ""}" data-view="${v}" role="tab"><span class="vl" data-s="${sh}">${l}</span><small>${cntOf(v)}</small></button>`).join("")}<button class="${state.scrOn ? "on" : ""}" data-scron role="tab">Screener<small>${searchIdx ? fmt(searchIdx.length, 0) : "alle"}</small></button></div>`;
   if (STRAT_OFF && state.ssT) { $("main").innerHTML = searchHtml() + sheetHtml(state.ssT); sheetMount(state.ssT); return; }   // Aktien-Steckbrief
-  if (state.scrOn) { $("main").innerHTML = searchHtml() + scanBarHtml() + vseg + screenerHtml(); return; }
+  if (state.scrOn) { $("main").innerHTML = searchHtml() + scanBarHtml() + (STRAT_OFF ? `<div class="ss-row">${vseg}${scanMenuHtml()}</div>` : vseg) + screenerHtml(); return; }
   $("main").innerHTML = scanStratHtml(vseg); return;
   const nMore = nFilt - (state.region ? 1 : 0);
   const bar = `${vseg}

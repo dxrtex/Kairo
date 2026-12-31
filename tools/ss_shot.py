@@ -35,6 +35,7 @@ async def shots(url: str) -> list[str]:
             await pg.wait_for_timeout(3000)
             if light:
                 await pg.evaluate("state.design = 'light'; save()"); await pg.reload(); await pg.wait_for_timeout(3000)
+                await pg.evaluate("goSec('scanner')"); await pg.wait_for_timeout(1500)
             await pg.evaluate(clean)
             await pg.screenshot(path=str(OUT / f"{name}_1_screener.png"))
             txt = await pg.inner_text("#main")
