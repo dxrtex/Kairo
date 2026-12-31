@@ -2294,7 +2294,7 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 .sv-ubs { display: grid; gap: 8px; margin: 16px 0 4px; } .sv-ub { display: grid; grid-template-columns: 90px 1fr 48px; gap: 10px; align-items: center; font-size: 13px; } .sv-ub b { text-align: right; font-variant-numeric: tabular-nums; }
 .sv-ub i { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; } .sv-ub em { display: block; height: 100%; background: var(--text); border-radius: 999px; }
 .sv-sc { font-variant-numeric: tabular-nums; } .sv-sc.up { color: var(--up); } .sv-sc.down { color: var(--down); }
-@media (max-width: 640px) { .sv-fcs { grid-template-columns: 1fr 1fr; } .sv-r { grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, 1fr); } .sv-r > .sv-d { grid-column: 2 / -1; padding-top: 0; margin-top: -4px; } .sv-rh > .sv-d { display: none; } .sv-u { gap: 14px; } .sv-us { width: 78px; height: 78px; } .sv-us b { font-size: 26px; } }
+@media (max-width: 640px) { .sv-fcs { grid-template-columns: 1fr 1fr; } .sv-fc { grid-template-columns: 1fr; padding: 11px 12px; } .sv-fc > b { font-size: 17px; white-space: nowrap; } .sv-fc > em { justify-self: start; } .sv-r { grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, 1fr); } .sv-r > .sv-d { grid-column: 2 / -1; padding-top: 0; margin-top: -4px; } .sv-rh > .sv-d { display: none; } .sv-u { gap: 14px; } .sv-us { width: 78px; height: 78px; } .sv-us b { font-size: 26px; } }
 @media (max-width: 640px) { .ss-px > b { font-size: 28px; } .ss-id h2 { font-size: 19px; } .ss-act .btn { display: none; } .ss-k { flex-basis: 40%; } }
 .strat-off .tab[data-sec="entry"], .strat-off .tab[data-sec="strat"], .strat-off .tab[data-sec="game"] { display: none !important; }
 .co-k { columns: 210px; column-gap: 28px; } .co-kg { break-inside: avoid; margin-bottom: 10px; }
@@ -5755,10 +5755,13 @@ const VC_SCW = new WeakMap();
 function vcScore(o, f) {
   if (!o) return null; if (VC_SCW.has(o)) return VC_SCW.get(o);
   const skip = o.fin ? /Cashflow|Operative Marge|Net Cash|ROIC/ : /Eigenkapitalrendite/;
-  const R = VC_CRIT.filter(([, l]) => !skip.test(l)).map(([a, l, fn]) => ({ a, l, ok: fn(o, f || {}) })), A = {};
+  // Schätzung unplausibel (z. B. Einheiten bei Yahoo vertauscht): Forward-KGV unter 30 % des KGV → Schätz-Kriterien nicht prüfbar
+  const sus = o.fpe_ntm && o.pe && o.fpe_ntm / o.pe < .3, est = /nächstes Jahr|Gewinnschätzung|Forward-KGV|PEG/;
+  const R = VC_CRIT.filter(([, l]) => !skip.test(l)).map(([a, l, fn]) => ({ a, l, ok: sus && est.test(l) ? null : fn(o, f || {}) })), A = {};
   for (const x of R) { if (x.ok == null) continue; const s = A[x.a] || (A[x.a] = { y: 0, n: 0 }); s.n++; if (x.ok) s.y++; }
-  const full = ["f", "q", "b"].every(a => A[a] && A[a].n >= 2);
-  const res = { R, A, t: full ? Math.round(["f", "q", "b"].reduce((s, a) => s + A[a].y / A[a].n, 0) / 3 * 100) : null, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
+  // Score nur mit genug prüfbaren Kriterien je Bereich – sonst käme eine Aktie mit Datenlücken zu leicht auf 100
+  const need = o.fin ? { f: 3, q: 2, b: 2 } : { f: 3, q: 4, b: 3 }, full = ["f", "q", "b"].every(a => A[a] && A[a].n >= need[a]);
+  const res = { sus, R, A, t: full ? Math.round(["f", "q", "b"].reduce((s, a) => s + A[a].y / A[a].n, 0) / 3 * 100) : null, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
   VC_SCW.set(o, res); return res;
 }
 const vcScoreOf = t => { const o = vcOf(t); return o ? vcScore(o, fundOf(t)) : null; };
@@ -5838,9 +5841,9 @@ function sheetHtml(t) {
   const b2 = o.fin ? `${svHead()}${svRow("Eigenkapitalrendite", "letzte 12 Monate", pp(o.roe), "–", "")}${svRow("Kurs / Buchwert", "", nm(o.pb, 2), "–", "")}
       ${svRow("Aktienanzahl in 3 Jahren", o.sh3 == null ? "" : o.sh3 <= -.01 ? "Rückkäufe – dein Anteil wächst" : o.sh3 >= .02 ? "Verwässerung – dein Anteil schrumpft" : "stabil", o.sh3 == null ? "–" : sgnPct(o.sh3, 1), "–", "")}
       <div class="co-note">Bank/Versicherung: freier Cashflow, Marge und Net Cash sind hier nicht aussagekräftig.</div>${sheetCrit(S, "q")}`
-    : `${svHead()}${svRow("Freier Cashflow", `letzte 12 Monate${o.fcf_m != null ? ` · ${pct(o.fcf_m, 1)} vom Umsatz` : ""}`, bn(o.fcf), o.fcf5 != null ? `${svN(o.fcf5_n)} ${bn(o.fcf5)}` : "–", svDev(o.fcf, o.fcf5, 0))}
+    : `${svHead()}${svRow("Freier Cashflow", `letzte 12 Monate, in ${esc(fc)}${o.fcf_m != null ? ` · ${pct(o.fcf_m, 1)} vom Umsatz` : ""}`, bs(o.fcf), o.fcf5 != null ? `${svN(o.fcf5_n)} ${bs(o.fcf5)}` : "–", svDev(o.fcf, o.fcf5, 0))}
       ${svRow("Operative Marge", "letzte 12 Monate", pp(o.om), o.om5 != null ? `${svN(o.om5_n)} ${pct(o.om5, 1)}` : "–", svDev(o.om, o.om5, 0))}
-      ${svRow(o.netcash != null && o.netcash < 0 ? "Nettoschulden" : "Net Cash", o.netcash == null ? "" : o.netcash >= 0 ? "Barmittel + Anlagen − Finanzschulden" : o.netdebt_ebitda != null ? `${fmt(o.netdebt_ebitda, 1)} × EBITDA` : "", o.netcash == null ? "–" : bn(o.netcash), o.nc5 != null ? `${svN(o.nc5_n)} ${bn(o.nc5)}` : "–", svDev(o.netcash, o.nc5, o.netcash < 0))}
+      ${svRow(o.netcash != null && o.netcash < 0 ? "Nettoschulden" : "Net Cash", o.netcash == null ? "" : `${o.netcash >= 0 ? "Barmittel + Anlagen − Finanzschulden" : o.netdebt_ebitda != null ? `${fmt(o.netdebt_ebitda, 1)} × EBITDA` : "Finanzschulden − Barmittel"}, in ${esc(fc)}`, o.netcash == null ? "–" : bs(o.netcash), o.nc5 != null ? `${svN(o.nc5_n)} ${bs(o.nc5)}` : "–", svDev(o.netcash, o.nc5, o.netcash < 0))}
       ${svRow("Kapitalrendite (ROIC)", "operatives Ergebnis nach Steuern ÷ eingesetztes Kapital", pp(o.roic), ro5 != null ? `Ø 5 J. ${pct(ro5, 1)}` : "–", svDev(o.roic, ro5, 0))}
       ${svRow("Aktienanzahl in 3 Jahren", o.sh3 == null ? "" : o.sh3 <= -.01 ? "Rückkäufe – dein Anteil wächst" : o.sh3 >= .02 ? "Verwässerung – dein Anteil schrumpft" : "stabil", o.sh3 == null ? "–" : `<span class="${o.sh3 <= -.01 ? "up" : o.sh3 > .02 ? "down" : ""}">${sgnPct(o.sh3, 1)}</span>`, "–", "")}
       ${sheetCrit(S, "q")}`;
@@ -5857,6 +5860,8 @@ function sheetHtml(t) {
   const devs = [["Forward-KGV", o.fpe_vs5], ["KGV", o.pe_vs5], ["Kurs/FCF", o.fin ? null : o.pfcf_vs5], ["PEG", o.peg_vs5]].filter(x => x[1] != null).map(([l, v]) => `${l} ${sgnPct(v, 0)}`).join(", ");
   const warn = [];
   if (br >= .5 && ((o.eps_g1 != null && o.eps_g1 < 0) || (o.eps_rev90 != null && o.eps_rev90 <= -.03))) warn.push("Günstig, aber die Gewinnerwartung sinkt – mögliche Value-Falle: Der Markt preist schwächere Zahlen ein.");
+  if (S.sus) warn.push("Die Analysten-Schätzungen wirken unplausibel (Forward-KGV unter 30 % des KGV) – Forecast, Forward-KGV und PEG zählen deshalb nicht.");
+  if (S.t == null) warn.push("Zu wenige prüfbare Kriterien für einen Score – es fehlen Daten (meist Vorjahre oder Analysten-Schätzungen).");
   if (o.n_an != null && o.n_an < 3) warn.push("Weniger als 3 Analysten – die Forecast-Werte sind wenig belastbar.");
   (o.fl || []).forEach(x => { if (VC_FLAG[x] && x !== "wenige_analysten") warn.push(VC_FLAG[x]); });
   const bar = a => { const s = S.A[a]; return `<div class="sv-ub"><span>${VC_AREA[a]}</span><i><em style="width:${s && s.n ? (s.y / s.n * 100).toFixed(0) : 0}%"></em></i><b>${s && s.n ? `${s.y} / ${s.n}` : "–"}</b></div>`; };
@@ -5865,7 +5870,7 @@ function sheetHtml(t) {
     ${warn.length ? `<div class="vc-warn">${warn.map(x => `<div><i class="vdot y"></i>${esc(x)}</div>`).join("")}</div>` : ""}
     <details class="vc-how"><summary>Alle Kriterien</summary>${["f", "q", "b"].map(a => `<div class="sv-sub">${VC_AREA[a]}</div>${sheetCrit(S, a)}`).join("")}</details>
     <details class="vc-how"><summary>So rechnet Kairo</summary><ul>
-      <li><b>Score:</b> Anteil der erfüllten festen Kriterien; Forecast, Qualität und Bewertung zählen je ein Drittel. Fehlt eine Zahl, ist das Kriterium nicht prüfbar und zählt nicht. Ab 75 „überzeugt“, ab 55 „gemischt“. Bei gleichem Score sortiert der Screener nach dem größten Abschlag zum 5-Jahres-Forward-KGV.</li>
+      <li><b>Score:</b> Anteil der erfüllten festen Kriterien; Forecast, Qualität und Bewertung zählen je ein Drittel. Fehlt eine Zahl, ist das Kriterium nicht prüfbar und zählt nicht; einen Score gibt es nur mit mindestens 3 prüfbaren Kriterien im Forecast, 4 in der Qualität und 3 in der Bewertung. Ab 75 „überzeugt“, ab 55 „gemischt“. Bei gleichem Score sortiert der Screener nach dem größten Abschlag zum 5-Jahres-Forward-KGV.</li>
       <li><b>Bewertung:</b> „verhältnismäßig günstig“, wenn mindestens 3 von 4 Bewertungskriterien erfüllt sind – gemessen an der eigenen Vergangenheit der Aktie, nicht am Markt.</li>
       <li><b>5-Jahres-Schnitt:</b> Mittelwert der letzten 5 Geschäftsjahre (Marge, Cashflow, Net Cash, ROIC, Kurs/FCF, PEG) bzw. der letzten 60 Monate (KGV, Forward-KGV). Liegen nur 3–4 Jahre vor, steht „Ø 3 J.“ / „Ø 4 J.“.</li>
       <li><b>KGV:</b> Kurs ÷ bereinigter Gewinn je Aktie der letzten 4 Quartale. <b>Forward-KGV:</b> Kurs ÷ erwarteter Gewinn der nächsten 12 Monate; der 5-Jahres-Schnitt wird mit den tatsächlich erzielten Gewinnen nachgebildet, weil historische Schätzungen nicht kostenlos zu haben sind.</li>
@@ -11471,8 +11476,13 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2026.12.296";
-const APP_NEWS = [["2026.12.296", "Screener ist das Hauptwerkzeug", [
+const APP_VER = "2026.12.297";
+const APP_NEWS = [["2026.12.297", "Steckbrief in 4 Bereichen mit Score", [
+  ["Forecast, Qualität, Bewertung, Urteil", "Aktie suchen und von oben nach unten durchscrollen: Analysten, Umsatz und Gewinn je Aktie für dieses und nächstes Jahr, Jahrestabelle wie bei StockAnalysis und Forward-KGV der letzten 5 Jahre – dann Qualität und Bewertung, jede Kennzahl gegen ihren eigenen 5-Jahres-Schnitt mit Abweichung in Prozent."],
+  ["Feste Kriterien statt Bauchgefühl", "15 klare Schwellen – etwa PEG unter 1,5, Forward-KGV mindestens 15 % unter dem 5-Jahres-Schnitt, operative Marge ab 15 %. Jedes Kriterium ist erfüllt oder nicht. Daraus der Score 0–100; Forecast, Qualität und Bewertung zählen je ein Drittel."],
+  ["Score im Screener", "Neue Spalte und Vorlage „Score ab 60“: die stärksten Aktien oben, bei gleichem Score die mit dem größten Abschlag zum eigenen Forward-KGV-Schnitt."],
+  ["Überall in der App", "Antippen einer Aktie – in Heute, Watchlist, Depot, Markt, News oder Kalender – öffnet jetzt den Steckbrief. Letzte Reste der Momentum-Strategie (Vorlagen, Hinweise, Tausch-Mitteilungen) sind entfernt."]]],
+ ["2026.12.296", "Screener ist das Hauptwerkzeug", [
   ["Name eingeben – alles auf einen Blick", "Oben im Screener eine Aktie suchen: Der Steckbrief zeigt Kurs und Verlauf, Börsenwert, Umsatz, Gewinn, KGV und Forward-KGV gegen den 5-Jahres-Schnitt, Dividende, Analysten und Kursziel, nächste Zahlen – und darunter „Bewertung & Qualität“."],
   ["Momentum-Strategie entfernt", "Kaufen, Beobachten, Einstieg, Tausch-Hinweise und Strategie-Test sind raus – im strengen Test brachte die Strategie keinen Vorteil gegenüber dem Welt-ETF. Dein Plan im ETF-Bereich ist jetzt 100 % Welt-ETF; Watchlist und Depot bleiben."]]],
  ["2026.12.295", "Bewertung: Verlauf und Spanne", [
