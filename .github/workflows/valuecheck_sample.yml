@@ -20,14 +20,17 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt
-      - run: python -m backend.valuecheck --tickers AAPL,MSFT,GOOGL,NVDA,META,AMZN,ADBE,NKE,PYPL,KO,PEP,PG,JNJ,UNH,V,HD,CRM,JPM,ASML,SAP,SAP.DE,ALV.DE,MA,COST,ORCL,AVGO,TXN,LLY,MRK,ABBV,CSCO,ACN,INTU,QCOM,AMGN,LOW,SBUX,MDT,TMO,BKNG
-        env:
-          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
       - name: App-Daten und Test
         run: |
           pip install -q playwright==1.55.0
           python -m playwright install --with-deps chromium > /dev/null || python -m playwright install chromium > /dev/null
           python tools/app_smoke.py --fetch
+      - name: Stichprobe (große Werte + Aktien mit Chart in der App)
+        run: |
+          T=$(python -c "import json;r=json.load(open('site/data/results.json'))['results'];print(','.join([x['ticker'] for x in r if '.' not in x['ticker']][:12]))")
+          python -m backend.valuecheck --tickers "AAPL,MSFT,GOOGL,NVDA,META,AMZN,ADBE,KO,PEP,PG,JNJ,UNH,V,HD,CRM,JPM,ASML,SAP,SAP.DE,ALV.DE,MA,COST,ORCL,AVGO,LLY,MRK,CSCO,INTU,QCOM,AMGN,$T"
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
       - run: python tools/vc_shot.py
       - name: Fotos ablegen
         if: always()

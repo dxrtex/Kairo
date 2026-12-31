@@ -55,7 +55,9 @@ async def shots(url: str) -> list[str]:
             if light:
                 await pg.evaluate("state.design = 'light'; save()"); await pg.reload(); await pg.wait_for_timeout(2500)
                 await pg.evaluate('document.querySelectorAll(".bmodal, #newsBox, .splash").forEach(x => x.remove())')
-            for t in ("MSFT", "ADBE", "JPM"):
+            pick = await pg.evaluate("(() => { const h = data.results.map(r => r.ticker).filter(t => vcOf(t)); const b = h.find(t => (vcOf(t) || {}).fin); return [...h.filter(t => t !== b).slice(0, 2), ...(b ? [b] : [])]; })()")
+            print(name, "fotografiere", pick, flush=True)
+            for t in pick:
                 await pg.evaluate(f"state.coTab = 'v'; save(); ctOpen({t!r}, {t!r})")
                 await pg.wait_for_timeout(3500)
                 print(name, t, "Unternehmens-Kästen:", await pg.evaluate("[...document.querySelectorAll('[id=ctCo]')].map(x => x.dataset.t + (x.offsetParent ? '' : ' (versteckt)'))"), flush=True)
