@@ -81,3 +81,18 @@ def test_forward_kgv_ohne_genug_daten_leer():
 def test_plausibilitaet_markiert():
     o = {"om": 3.0, "src": "SEC", "fcf": 100, "rev_ttm": 1000}
     assert set(V.flags(o, {"y_fcf": 150, "y_rev": 1000})) == {"om_unplausibel", "fcf_sec_yahoo_abweichung"}
+
+
+def test_luecke_mit_yahoo_gefuellt_und_markiert():
+    y = ("2025-01-01", "2025-12-31")
+    sec = V.sec_part(facts(Revenues=[fact(*y, 1000.0)], NetCashProvidedByUsedInOperatingActivities=[fact(*y, 300.0)]))
+    ys = {"src": "Yahoo", "ttm_end": "2025-12-31", "ttm": {"oi": 200.0, "da": 50.0}, "bal": {}}
+    o = V.derive(sec, {"mc": 1000.0, "stmt": ys})
+    assert o["om"] == 0.2 and set(o["yahoo_fill"]) == {"oi", "da"} and o["src"] == "SEC"
+
+
+def test_veraltete_sec_jahreszahlen_durch_yahoo_quartale_ersetzt():
+    sec = V.sec_part(facts(Revenues=[fact("2024-01-01", "2024-12-31", 1000.0)]))
+    ys = {"src": "Yahoo", "ttm_end": "2025-09-30", "ttm": {"rev": 1200.0, "oi": 240.0}, "bal": {}}
+    o = V.derive(sec, {"mc": 1000.0, "stmt": ys})
+    assert o["src"] == "Yahoo" and o["om"] == 0.2

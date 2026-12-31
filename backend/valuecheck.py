@@ -49,7 +49,10 @@ FLOW = {   # Zeitraum-Werte
     "ocf": ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"),
     "capex": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"),
     "sbc": ("ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"),
-    "da": ("DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAndAmortization"),
+    "da": ("DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAndAmortization",
+           "DepreciationAmortizationAndOther"),
+    "dep": ("Depreciation",),
+    "amort": ("AmortizationOfIntangibleAssets",),
     "sh": ("WeightedAverageNumberOfDilutedSharesOutstanding",),
 }
 STOCK = {  # Stichtags-Werte (Bilanz)
@@ -172,13 +175,17 @@ def sec_part(facts: dict) -> dict | None:
         return None
     out: dict = {"src": "SEC"}
     T = {}
-    for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da"):
+    for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da", "dep", "amort"):
         v, e = ttm(F[k])
         if v is not None:
             T[k] = v
             if k == "rev":
                 out["ttm_end"] = e
+    if T.get("da") is None and T.get("dep") is not None:        # Abschreibungen getrennt gemeldet (Sachanlagen + immaterielle)
+        T["da"] = T["dep"] + (T.get("amort") or 0)
     out["ttm"] = T
+    out["fcur"] = next((c for c in ("USD", "EUR", "JPY", "GBP", "CHF", "CAD", "TWD", "KRW", "DKK", "SEK")
+                        if c in ((facts.get("Revenues") or facts.get("RevenueFromContractWithCustomerExcludingAssessedTax") or facts.get("NetIncomeLoss") or {}).get("units") or {})), None)
     cash, ce = latest_stock(S["cash"])
     sti = latest_stock(S["sti"])[0]
     out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, None), "eq": latest_stock(S["eq"])[0], "end": ce}
@@ -271,11 +278,22 @@ def fwd_pe_history(pxm: dict | None, q: list, est_next4: float | None, years: in
 
 def derive(sec: dict | None, yh: dict) -> dict:
     """Alle Kennzahlen aus SEC-Teil (oder Yahoo-Berichten außerhalb der USA) und Yahoo-Teil."""
-    src = sec or yh.get("stmt") or {}
-    T, B = src.get("ttm", {}), src.get("bal", {})
+    ys = yh.get("stmt")
+    # 20-F/40-F-Firmen melden nur jährlich – sind die SEC-Zahlen älter als 200 Tage und Yahoo hat Quartale, gelten diese
+    if sec and ys and ys.get("ttm_end") and sec.get("ttm_end") and (_d(ys["ttm_end"]) - _d(sec["ttm_end"])).days > 200:
+        sec = None
+    src = sec or ys or {}
+    T, B = dict(src.get("ttm", {})), src.get("bal", {})
+    fill = []
+    if sec and ys:                           # einzelne Lücken der SEC-Daten (anderer Tag) mit Yahoo-Berichten füllen – markiert
+        for k in ("oi", "da", "sbc"):
+            if T.get(k) is None and (ys.get("ttm") or {}).get(k) is not None:
+                T[k] = ys["ttm"][k]
+                fill.append(k)
     fx = yh.get("fx") or 1.0                 # Berichtswährung → Kurswährung
     mc = yh.get("mc")
-    out: dict = {"src": src.get("src"), "ttm_end": src.get("ttm_end"), "cur": yh.get("cur"), "mc": _r(mc), "rev_ttm": _r(T.get("rev"))}
+    out: dict = {"src": src.get("src"), "ttm_end": src.get("ttm_end"), "cur": yh.get("cur"), "fcur": src.get("fcur") or yh.get("fcur"),
+                 "mc": _r(mc), "rev_ttm": _r(T.get("rev")), "yahoo_fill": fill}
     # Wachstum (Konsens)
     est = yh.get("est") or {}
     out["rev_g1"] = _g(est.get("rev1"), est.get("rev0"))
@@ -360,7 +378,9 @@ def _r4(v):
 
 
 # ------------------------------------------------------------------ Yahoo
-FIN_IND = ("bank", "insurance", "capital markets", "credit services", "asset management", "mortgage")
+# Banken/Versicherungen: freier Cashflow, Marge und Net Cash sind dort nicht aussagekräftig. Zahlungsdienste (Visa, PayPal)
+# heißen bei Yahoo ebenfalls „Credit Services“ – sie bleiben normale Firmen.
+FIN_IND = ("bank", "insurance", "capital markets", "asset management", "mortgage")
 
 
 def _est_row(df, key):
@@ -389,6 +409,7 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
     ind = str(info.get("industry") or "").lower()
     yh["fin"] = info.get("sector") == "Financial Services" and any(w in ind for w in FIN_IND)
     fc = info.get("financialCurrency")
+    yh["fcur"] = fc
     if fc and yh["cur"] and fc != yh["cur"]:
         try:
             r = tk_rate(fc, yh["cur"])
@@ -433,14 +454,14 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         yh["pxm"] = {"m0": h.index[0].strftime("%Y-%m"), "c": [round(float(v), 4) for v in h]} if len(h) else None
     except Exception:
         yh["pxm"] = None
-    try:                                     # Gegenprobe und Ersatz außerhalb der USA: Yahoo-Berichte (4 Quartale = letzte 12 Monate)
+    try:                                     # Gegenprobe, Lückenfüller und Ersatz außerhalb der USA: Yahoo-Berichte (4 Quartale = letzte 12 Monate)
         st = yahoo_stmt(tk)
         if st:
+            st["fcur"] = fc
             yh["y_rev"], yh["y_fcf"] = st["ttm"].get("rev"), (st["ttm"]["ocf"] - (st["ttm"].get("capex") or 0)) if st["ttm"].get("ocf") is not None else None
-            if need_stmt:
-                yh["stmt"] = st
-    except Exception:
-        pass
+            yh["stmt"] = st
+    except Exception as exc:
+        yh["stmt_err"] = repr(exc)[:160]
     return yh
 
 
@@ -512,6 +533,8 @@ def one(t: str, cik: int | None) -> dict | None:
     yh = yahoo_part(t, need_stmt=sec is None)
     o = derive(sec, yh)
     o["sec"], o["ind"] = yh.get("sec"), yh.get("ind")
+    if yh.get("stmt_err"):
+        o["stmt_err"] = yh["stmt_err"]
     if o["fpe"]:
         o["fpe_log"] = [[time.strftime("%Y-%m-%d"), o["fpe"]]]
     return o
