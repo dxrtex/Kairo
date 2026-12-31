@@ -1,0 +1,24 @@
+name: vc probe (temporär)
+on:
+  push:
+    branches: [claude/vc-steckbrief]
+    paths: [backend/valuecheck.py, .github/workflows/vc_probe.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m backend.valuecheck --tickers AMD,MSFT,NVDA,JPM,ASML,KO,SAP.DE,TSM
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+      - run: |
+          python - <<'PY'
+          import json
+          d = json.load(open("vc_sample.json"))
+          for t, o in d.items():
+              print("==", t, {k: o.get(k) for k in ("pe","pe5","pe_vs5","fpe_ntm","fpe5","fpe_vs5","p_fcf","pfcf5","pfcf5_n","pfcf_vs5","peg","peg5","peg_vs5","om","om5","om_vs5","fcf","fcf5","fcf_vs5","netcash","nc5","nc_vs5","rm","rev0","rev1","rev_prev","eps0","eps1","eps_prev","fcf_m","nc_mc","roic","sh3")})
+              print("   fy", json.dumps(o.get("fy")))
+          PY

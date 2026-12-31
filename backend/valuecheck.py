@@ -40,6 +40,8 @@ from .config import ROOT
 FLOW = {   # Zeitraum-Werte
     "rev": ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet",
             "RevenueFromContractWithCustomerIncludingAssessedTax", "RevenuesNetOfInterestExpense"),
+    "gp": ("GrossProfit",),
+    "cogs": ("CostOfRevenue", "CostOfGoodsAndServicesSold"),
     "oi": ("OperatingIncomeLoss",),
     "ni": ("NetIncomeLoss", "ProfitLoss"),
     "pretax": ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
@@ -202,12 +204,14 @@ def sec_part(facts: dict) -> dict | None:
     out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, None), "eq": latest_stock(S["eq"])[0], "end": ce}
     years = sorted(fiscal_years(F["rev"]) or fiscal_years(F["ni"]))[-11:]
     H: dict = {"y": [e[:10] for e in years]}
-    for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da", "eps", "sh"):
+    for k in ("rev", "gp", "cogs", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da", "eps", "sh"):
         fy = fiscal_years(F[k])
         H[k] = [next((v for ee, v in fy.items() if abs((_d(ee) - _d(e)).days) <= 10), None) for e in years]
     for k in ("cash", "sti", "eq"):
         H[k] = [_at(S[k], e) for e in years]
     H["debt"] = [_debt(S, e) for e in years]
+    H["gp"] = [g if g is not None else (r - c if r is not None and c is not None else None) for g, r, c in zip(H["gp"], H["rev"], H["cogs"])]
+    del H["cogs"]
     out["hist"] = H
     return out
 
@@ -234,15 +238,19 @@ def hist_metrics(H: dict) -> dict:
     """Verläufe je Geschäftsjahr: operative Marge, ROIC, freier Cashflow (auch nach Aktienvergütung), Aktienanzahl."""
     n = len(H.get("y", []))
     g = lambda k, i: (H.get(k) or [None] * n)[i]
-    om, ro, fcf, fcfs = [], [], [], []
+    om, ro, fcf, fcfs, gm, nc = [], [], [], [], [], []
     for i in range(n):
         om.append(_div(g("oi", i), g("rev", i)))
+        gm.append(_div(g("gp", i), g("rev", i)))
+        c, d = g("cash", i), g("debt", i)
+        nc.append((c or 0) + (g("sti", i) or 0) - (d or 0) if c is not None and d is not None else None)
         ro.append(roic(g("oi", i), g("tax", i), g("pretax", i), g("debt", i), g("eq", i), g("cash", i), g("sti", i)))
         f = g("ocf", i) - (g("capex", i) or 0) if g("ocf", i) is not None else None
         fcf.append(f)
         fcfs.append(f - (g("sbc", i) or 0) if f is not None else None)
     return {"y": [y[:4] for y in H.get("y", [])], "om": om, "roic": ro, "fcf": fcf, "fcf_sbc": fcfs, "sh": H.get("sh"),
-            "rev": H.get("rev"), "eps": H.get("eps")}       # tatsächliches Wachstum der Vorjahre – zum Vergleich mit der Prognose
+            "rev": H.get("rev"), "eps": H.get("eps"),       # tatsächliches Wachstum der Vorjahre – zum Vergleich mit der Prognose
+            "gp": H.get("gp"), "gm": gm, "oi": H.get("oi"), "ni": H.get("ni"), "nc": nc}
 
 
 def ntm_eps_series(q: list, est_next4: float | None) -> list:
@@ -258,18 +266,41 @@ def ntm_eps_series(q: list, est_next4: float | None) -> list:
     return out
 
 
+def ttm_eps_series(q: list) -> list:
+    """Bereinigter Gewinn je Aktie der letzten 4 gemeldeten Quartale je Meldedatum: [[datum, eps_12m]]."""
+    return [[q[i][0], sum(a for _, a in q[i - 3:i + 1])] for i in range(3, len(q))]
+
+
+def _months(pxm: dict) -> list:
+    y0, m0 = map(int, pxm["m0"].split("-"))
+    return [(date(y0 + (m0 - 1 + i) // 12, (m0 - 1 + i) % 12 + 1, 28), c) for i, c in enumerate(pxm["c"])]
+
+
+def px_at(pxm: dict | None, ym: str):
+    """Monatsschlusskurs für „JJJJ-MM“ (z. B. Ende des Geschäftsjahres)."""
+    if not pxm:
+        return None
+    for d, c in _months(pxm):
+        if d.strftime("%Y-%m") == ym:
+            return c
+    return None
+
+
 def fwd_pe_history(pxm: dict | None, q: list, est_next4: float | None, years: int) -> dict | None:
-    """Ø Forward-KGV der letzten `years` Jahre (Monatskurs ÷ Gewinn je Aktie der folgenden 12 Monate).
-    Nur wenn ≥ 80 % der Monate einen positiven Gewinn haben – sonst nicht aussagekräftig (None)."""
+    """Ø Forward-KGV der letzten `years` Jahre (Monatskurs ÷ Gewinn je Aktie der folgenden 12 Monate)."""
     if not pxm or not q or len(q) < 6:
         return None
-    y0, m0 = map(int, pxm["m0"].split("-"))
-    months = [(date(y0 + (m0 - 1 + i) // 12, (m0 - 1 + i) % 12 + 1, 28), c) for i, c in enumerate(pxm["c"])]
+    return pe_history(pxm, ntm_eps_series(q, est_next4), years)
+
+
+def pe_history(pxm: dict | None, ser: list, years: int) -> dict | None:
+    """Ø KGV der letzten `years` Jahre: Monatskurs ÷ Gewinn je Aktie laut `ser` (Stand der letzten Meldung davor).
+    Nur wenn ≥ 80 % der Monate einen positiven Gewinn haben – sonst nicht aussagekräftig (None)."""
+    if not pxm or not ser:
+        return None
+    months = _months(pxm)
     end = months[-1][0]
     start = date(end.year - years, end.month, 28)
-    ser = ntm_eps_series(q, est_next4)
-    if not ser:
-        return None
     vals, n, line = [], 0, []
     for d, c in months:
         if d <= start or c is None:
@@ -284,6 +315,92 @@ def fwd_pe_history(pxm: dict | None, q: list, est_next4: float | None, years: in
     if n < years * 12 * 0.8 or len(vals) < n * 0.8:
         return None
     return {"avg": round(statistics.fmean(vals), 2), "med": round(statistics.median(vals), 2), "n": len(vals), "ser": line}
+
+
+def fy_adj_eps(q: list, ends: list) -> list:
+    """Bereinigter Gewinn je Aktie je Geschäftsjahr = Summe der 4 Quartalsmeldungen, die zu diesem Jahr gehören
+    (gemeldet zwischen 258 Tagen vor und 100 Tagen nach dem Jahresende). Gleiche Basis wie die Analysten-Schätzungen."""
+    out = []
+    for e in ends:
+        E = _d(e)
+        xs = [a for d, a in q if -258 < (_d(d) - E).days <= 100]
+        out.append(round(sum(xs), 4) if len(xs) == 4 else None)
+    return out
+
+
+def _mean5(L: list):
+    """Mittelwert der letzten 5 Geschäftsjahre mit Wert (mindestens 3) → (Ø, Anzahl Jahre)."""
+    v = [x for x in (L or []) if x is not None][-5:]
+    return (statistics.fmean(v), len(v)) if len(v) >= 3 else (None, 0)
+
+
+def _vs(now, ref):
+    """Abweichung vom 5-Jahres-Schnitt in Prozent – nur wenn beide dasselbe Vorzeichen haben (sonst nicht sinnvoll)."""
+    if now is None or ref is None or ref == 0 or (now > 0) != (ref > 0):
+        return None
+    return round(now / ref - 1, 4)
+
+
+def five_year(out: dict, src: dict, yh: dict, fx: float) -> dict:
+    """Je Kennzahl der Schnitt der letzten 5 Geschäftsjahre und die Abweichung von heute (Wunsch Jonny 31.12.2026)
+    plus die Jahrestabelle wie bei StockAnalysis (5 Jahre Ist + dieses und nächstes Jahr Schätzung)."""
+    H, hm = src.get("hist") or {}, out["hist"]
+    ends, q, pxm = H.get("y") or [], yh.get("q") or [], yh.get("pxm")
+    est = yh.get("est") or {}
+    px = yh.get("px") or (pxm["c"][-1] if pxm and pxm.get("c") else None)
+    A = fy_adj_eps(q, ends) if q else [None] * len(ends)
+    P = [px_at(pxm, e[:7]) for e in ends]
+    r: dict = {}
+    # Qualität
+    for k, L, now in (("om", hm.get("om"), out.get("om")), ("fcf", hm.get("fcf"), out.get("fcf")), ("nc", hm.get("nc"), out.get("netcash"))):
+        m, n = _mean5(L)
+        if m is not None:
+            r[f"{k}5"], r[f"{k}5_n"] = (_r4(m) if k == "om" else _r(m)), n
+            r[f"{k}_vs5"] = _vs(now, m)
+    # KGV (letzte 12 Monate, bereinigt) gegen Monats-Schnitt der letzten 5 Jahre
+    t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
+    r["pe"] = round(px / t4, 2) if px and t4 and t4 > 0 and px / t4 < 500 else None
+    h = pe_history(pxm, ttm_eps_series(q), 5) if len(q) >= 8 else None
+    if h:
+        r["pe5"], r["pe_vs5"] = h["avg"], _vs(r["pe"], h["avg"])
+    # Kurs / freier Cashflow je Geschäftsjahr: Börsenwert am Jahresende (Kurs × Aktienanzahl; Aktiensplits ausgeklammert)
+    sh, mc = H.get("sh") or [None] * len(ends), yh.get("mc")
+    shl = next((x for x in reversed(sh) if x), None)
+    pf = []
+    for i, f in enumerate(hm.get("fcf") or []):
+        if f and f > 0 and P[i] and px and mc:
+            s = (sh[i] / shl) if sh[i] and shl else 1.0
+            s = s if 0.7 <= s <= 1.4 else 1.0          # Faktor ≥ 1,4 = Aktiensplit, kein echter Rückkauf
+            pf.append(mc * P[i] / px * s / (f * fx))
+        else:
+            pf.append(None)
+    m, n = _mean5([x for x in pf if x is None or x < 500])
+    if m is not None:
+        r["pfcf5"], r["pfcf5_n"], r["pfcf_vs5"] = round(m, 2), n, _vs(out.get("p_fcf"), m)
+    # PEG je Geschäftsjahr: Kurs am Jahresende ÷ Gewinn des Folgejahres, geteilt durch das Gewinnwachstum p. a. über 2 Jahre
+    pg = []
+    for i in range(len(ends)):
+        a0, a2 = (A[i - 1] if i >= 1 else None), (A[i + 1] if i + 1 < len(A) else None)
+        g = _cagr(a2, a0, 2)
+        v = P[i] / a2 / (g * 100) if P[i] and a2 and a2 > 0 and g and g > 0 else None
+        pg.append(v if v is not None and v <= 10 else None)      # PEG über 10 (kaum Wachstum) wäre nicht aussagekräftig
+    m, n = _mean5(pg)
+    if m is not None:
+        r["peg5"], r["peg5_n"], r["peg_vs5"] = round(m, 2), n, _vs(out.get("peg"), m)
+    # Jahrestabelle: 5 Jahre Ist + Schätzung dieses und nächstes Geschäftsjahr
+    k5 = slice(-5, None)
+    fy = {"y": [e[:4] for e in ends][k5], "rev": (hm.get("rev") or [])[k5], "gp": (hm.get("gp") or [])[k5], "oi": (hm.get("oi") or [])[k5],
+          "ni": (hm.get("ni") or [])[k5], "eps": A[k5], "fcf": (hm.get("fcf") or [])[k5],
+          "pe": [round(p / a, 2) if p and a and a > 0 and p / a < 500 else None for p, a in zip(P, A)][k5]}
+    if fy["y"] and (est.get("rev0") or est.get("eps0")):
+        y1 = int(fy["y"][-1])
+        fy["e"] = [{"y": str(y1 + 1), "rev": _r(est.get("rev0")), "eps": est.get("eps0"), "n": est.get("n0"), "rev_prev": _r(est.get("rev_prev")), "eps_prev": est.get("eps_prev"),
+                    "pe": round(px / est["eps0"], 2) if px and est.get("eps0") and est["eps0"] > 0 else None},
+                   {"y": str(y1 + 2), "rev": _r(est.get("rev1")), "eps": est.get("eps1"), "n": est.get("n"),
+                    "pe": round(px / est["eps1"], 2) if px and est.get("eps1") and est["eps1"] > 0 else None}]
+    if fy["y"]:
+        r["fy"] = fy
+    return r
 
 
 def derive(sec: dict | None, yh: dict) -> dict:
@@ -314,6 +431,11 @@ def derive(sec: dict | None, yh: dict) -> dict:
     tr = yh.get("trend") or {}
     out["eps_rev90"] = _g(tr.get("now"), tr.get("d90"))
     out["n_an"] = est.get("n")
+    for k in ("rev0", "rev1", "rev_prev"):
+        out[k] = _r(est.get(k))
+    for k in ("eps0", "eps1", "eps_prev"):
+        out[k] = est.get(k)
+    out["rm"] = yh.get("rm")                  # Analysten-Urteil (1 = Starker Kauf … 5 = Verkaufen)
     # Bewertung
     fpe = yh.get("fpe")
     out["fpe"] = round(fpe, 2) if fpe and 0 < fpe < 500 else None
@@ -351,6 +473,9 @@ def derive(sec: dict | None, yh: dict) -> dict:
     out["hist"] = hist_metrics(src.get("hist") or {})
     sh = [x for x in (out["hist"].get("sh") or []) if x]
     out["sh3"] = _r4(sh[-1] / sh[-4] - 1) if len(sh) >= 4 and sh[-4] > 0 else None
+    out["fcf_m"] = _r4(_div(fcf, T.get("rev")))
+    out["nc_mc"] = _r4(netcash * fx / mc) if netcash is not None and mc else None
+    out.update(five_year(out, src, yh, fx))
     # Banken/Versicherungen
     out["fin"] = bool(yh.get("fin"))
     if out["fin"]:
@@ -440,7 +565,7 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         except Exception:
             pass
     yh: dict = {"cur": info.get("currency"), "mc": _num(info.get("marketCap")), "fpe": _num(info.get("forwardPE")), "px": _num(info.get("currentPrice")),
-                "pb": _num(info.get("priceToBook")), "sec": info.get("sector"), "ind": info.get("industry")}
+                "pb": _num(info.get("priceToBook")), "sec": info.get("sector"), "ind": info.get("industry"), "rm": _num(info.get("recommendationMean"))}
     ind = str(info.get("industry") or "").lower()
     yh["fin"] = info.get("sector") == "Financial Services" and any(w in ind for w in FIN_IND)
     fc = info.get("financialCurrency")
@@ -460,6 +585,7 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         if r1 is not None:
             est["eps1_lo"], est["eps1_hi"] = _num(r1.get("low")), _num(r1.get("high"))
         est["n"] = int(_num(r1["numberOfAnalysts"]) or 0) if r1 is not None else None
+        est["n0"] = int(_num(r0["numberOfAnalysts"]) or 0) if r0 is not None else None
         est["eps_prev"] = _num(r0["yearAgoEps"]) if r0 is not None and "yearAgoEps" in r0.index else None
         # Gewinn der nächsten 12 Monate: laufendes und nächstes Geschäftsjahr nach Restlaufzeit gewichtet (übliche Methode der Terminals)
         nfy = _num(info.get("nextFiscalYearEnd"))
@@ -474,6 +600,7 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         est["rev0"], est["rev1"] = _num(r0["avg"]) if r0 is not None else None, _num(r1["avg"]) if r1 is not None else None
         if r1 is not None:
             est["rev1_lo"], est["rev1_hi"] = _num(r1.get("low")), _num(r1.get("high"))
+        est["rev_prev"] = _num(r0["yearAgoRevenue"]) if r0 is not None and "yearAgoRevenue" in r0.index else None
     except Exception:
         pass
     yh["est"] = est
@@ -512,7 +639,7 @@ def tk_rate(a: str, b: str) -> float | None:
     return float(h.iloc[-1]) if len(h) else None
 
 
-Y_ROWS = {"rev": ("TotalRevenue", "OperatingRevenue"), "oi": ("OperatingIncome", "TotalOperatingIncomeAsReported"),
+Y_ROWS = {"rev": ("TotalRevenue", "OperatingRevenue"), "gp": ("GrossProfit",), "oi": ("OperatingIncome", "TotalOperatingIncomeAsReported"),
           "ni": ("NetIncomeCommonStockholders", "NetIncome"), "pretax": ("PretaxIncome",), "tax": ("TaxProvision",),
           "da": ("ReconciledDepreciation", "DepreciationAndAmortization", "DepreciationAmortizationDepletion"),
           "ocf": ("OperatingCashFlow",), "capex": ("CapitalExpenditure",), "sbc": ("StockBasedCompensation",), "sh": ("DilutedAverageShares",),
@@ -536,7 +663,7 @@ def yahoo_stmt(tk) -> dict | None:
     for k, keys in Y_ROWS.items():
         if k in ("sh", "eps"):
             continue
-        r = _yrow(qi if k in ("rev", "oi", "ni", "pretax", "tax", "da") else qc, keys)
+        r = _yrow(qi if k in ("rev", "gp", "oi", "ni", "pretax", "tax", "da") else qc, keys)
         if r is None and k == "da":
             r = _yrow(qc, keys)
         if r is not None:
@@ -552,7 +679,7 @@ def yahoo_stmt(tk) -> dict | None:
             B[k] = _num(r.values[0])
     H: dict = {"y": [str(c)[:10] for c in reversed(list(ai.columns))]} if ai is not None and len(ai.columns) else {"y": []}
     for k, keys in Y_ROWS.items():
-        df = ai if k in ("rev", "oi", "ni", "pretax", "tax", "da", "sh", "eps") else ac
+        df = ai if k in ("rev", "gp", "oi", "ni", "pretax", "tax", "da", "sh", "eps") else ac
         r = _yrow(df, keys)
         if r is None and k == "da":
             r = _yrow(ac, keys)
@@ -619,7 +746,7 @@ def combine(parts: list[Path], prev: Path | None) -> dict:
     return {"generated": time.strftime("%Y-%m-%d"), "n": len(by), "med": med, "by": by}
 
 
-DETAIL = ("hist", "fpe_log", "fpe_ser", "flags", "yahoo_fill", "stmt_err")
+DETAIL = ("hist", "fpe_log", "fpe_ser", "fy", "flags", "yahoo_fill", "stmt_err")
 
 
 def slim(vc: dict) -> tuple[dict, dict]:
@@ -631,7 +758,7 @@ def slim(vc: dict) -> tuple[dict, dict]:
             by[t]["fl"] = o["flags"]
         if o.get("yahoo_fill"):
             by[t]["yf"] = o["yahoo_fill"]
-        d = {k: o[k] for k in ("hist", "fpe_log", "fpe_ser") if o.get(k)}
+        d = {k: o[k] for k in ("hist", "fpe_log", "fpe_ser", "fy") if o.get(k)}
         if d:
             det[t] = d
     return {"generated": vc.get("generated"), "n": len(by), "med": vc.get("med", {}), "by": by}, det
