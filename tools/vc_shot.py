@@ -58,8 +58,9 @@ async def shots(url: str) -> list[str]:
             for t in ("MSFT", "ADBE", "JPM"):
                 await pg.evaluate(f"state.coTab = 'v'; save(); ctOpen({t!r}, {t!r})")
                 await pg.wait_for_timeout(3500)
-                el = await pg.query_selector("#ctCo")
-                if not el or not await pg.query_selector("#ctCo .vc"):
+                print(name, t, "Unternehmens-Kästen:", await pg.evaluate("[...document.querySelectorAll('[id=ctCo]')].map(x => x.dataset.t + (x.offsetParent ? '' : ' (versteckt)'))"), flush=True)
+                el = await pg.query_selector(f'[id=ctCo][data-t="{t}"]')
+                if not el or not await el.query_selector(".vc"):
                     errs.append(f"{name} {t}: Karte „Bewertung“ fehlt")
                     continue
                 await el.scroll_into_view_if_needed()
