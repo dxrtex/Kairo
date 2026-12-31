@@ -659,23 +659,36 @@ def main(argv=None) -> int:
     else:
         from .universe import load as load_universe          # dieselben Aktien wie Screener und Fundamentaldaten (ab 2 Mrd. USD)
         ts = sorted(set(load_universe()["ticker"]))[a.shard::a.shards]
-    out, t0 = {}, time.time()
-    for i, t in enumerate(ts):
-        for attempt in range(3):
+    out, t0, failed = {}, time.time(), []
+
+    def run(t: str, waits=(20, 40, 80)) -> bool:
+        """Eine Aktie holen; bei Yahoo-Drosselung (429) mit Pause wiederholen. False = (noch) nicht geschafft."""
+        import traceback
+        for w in waits:
             try:
                 o = one(t, cm.get(t))
                 if o:
                     out[t] = o
-                break
+                return True
             except Exception as exc:
-                if "429" in str(exc) or "Too Many" in str(exc):
-                    time.sleep(20 * (attempt + 1))
-                else:
-                    print(f"{t}: {exc!r}")
-                    break
+                if "429" in str(exc) or "Too Many" in str(exc) or "Rate" in str(exc):
+                    time.sleep(w)
+                    continue
+                tb = traceback.extract_tb(exc.__traceback__)[-1]
+                print(f"{t}: {exc!r} ({Path(tb.filename).name}:{tb.lineno})")
+                return True
+        return False
+    for i, t in enumerate(ts):
+        if not run(t):
+            failed.append(t)            # 31.12.2026: früher fiel die Aktie nach 3 Fehlversuchen still weg (u. a. Microsoft)
         time.sleep(0.25)
         if i % 50 == 0:
             print(f"{i}/{len(ts)} · {len(out)} · {time.time() - t0:.0f} s", flush=True)
+    if failed:                          # zweiter Durchgang nach einer Pause – Yahoo gibt nach ein paar Minuten wieder frei
+        print(f"Gedrosselt: {len(failed)} Aktien – zweiter Versuch nach 3 Minuten", flush=True)
+        time.sleep(180)
+        left = [t for t in failed if not run(t, (60, 120, 240))]
+        print(f"Nach dem zweiten Versuch fehlen noch {len(left)}: {', '.join(left[:30])}", flush=True)
     name = "vc_sample.json" if a.tickers else f"vc_part_{a.shard}.json"
     Path(name).write_text(json.dumps(out, separators=(",", ":"), default=str))
     if a.tickers:
