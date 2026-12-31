@@ -71,7 +71,7 @@ def test_forward_kgv_nachbildung():
             q.append([f"{y}-{m:02d}-01", 1.0])
     pxm = {"m0": "2015-01", "c": [80.0] * (12 * 12)}
     h = V.fwd_pe_history(pxm, q, 4.0, 5)
-    assert h and h["avg"] == 20.0
+    assert h and h["avg"] == 20.0 and len(h["ser"]) >= 59 and h["ser"][-1][1] == 20.0
 
 
 def test_forward_kgv_ohne_genug_daten_leer():
@@ -116,3 +116,8 @@ def test_berichtswaehrung_nicht_gemischt():
 
 def test_wenige_analysten_markiert():
     assert "wenige_analysten" in V.flags({"n_an": 1}, {})
+
+
+def test_spanne_der_schaetzungen():
+    o = V.derive(None, {"mc": 1.0, "est": {"eps0": 2.0, "eps1": 2.2, "eps1_lo": 2.0, "eps1_hi": 2.6, "rev0": 100.0, "rev1": 110.0, "rev1_lo": 104.0, "rev1_hi": 118.0}})
+    assert (o["eps_g1_lo"], o["eps_g1_hi"], o["rev_g1_lo"], o["rev_g1_hi"]) == (0.0, 0.3, 0.04, 0.18)

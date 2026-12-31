@@ -2248,6 +2248,8 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 .vc-r > span { color: var(--muted); } .vc-r > b { font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
 .vc-r > em { grid-column: 1 / -1; font-style: normal; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .vc-r > em small { font-size: 12px; } .vc-sp { width: 60px; height: 18px; flex: none; }
+.vc-pe { flex-basis: 100%; margin-top: 4px; } .vc-pe svg { width: 100%; height: 64px; display: block; }
+.vc-pe-l { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .vc-warn { margin: 6px 0 0; font-size: 12.5px; display: grid; gap: 4px; } .vc-warn div { display: flex; gap: 6px; align-items: baseline; }
 .vc-src { margin-top: 10px; font-size: 12px; color: var(--muted); } .vc-how { margin-top: 6px; font-size: 12.5px; } .vc-how summary { cursor: pointer; color: var(--muted); }
 .vc-how ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; color: var(--muted); } .vc-how b { color: var(--text); font-weight: 600; }
@@ -11228,8 +11230,11 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2026.12.294";
-const APP_NEWS = [["2026.12.294", "Bewertung & Qualität", [
+const APP_VER = "2026.12.295";
+const APP_NEWS = [["2026.12.295", "Bewertung: Verlauf und Spanne", [
+  ["Forward-KGV im Verlauf", "Chart der letzten 10 Jahre mit Linie für den 5-Jahres-Schnitt – auf einen Blick, ob die Aktie für ihre Verhältnisse günstig ist."],
+  ["Wie sicher ist die Prognose?", "Zu Umsatz und Gewinn nächstes Jahr zeigt Kairo die Spanne der Analysten (niedrigste bis höchste Schätzung) und das tatsächliche Wachstum der letzten 3 Jahre."]]],
+ ["2026.12.294", "Bewertung & Qualität", [
   ["Neuer Reiter „Bewertung“ je Aktie", "Die Kennzahlen, die man zur Beurteilung wirklich braucht – ohne Punktzahl, jede mit Vergleichswert und Quelle: Umsatz und Gewinn nächstes Jahr (Konsens), Änderung der Gewinnschätzung, Forward-KGV gegen eigenen 5-/10-Jahres-Schnitt und Branche, Kurs/freier Cashflow, EV/EBITDA, PEG, operative Marge, ROIC und freier Cashflow mit Verlauf, Net Cash, Aktienanzahl."],
   ["Seriöse Quellen, kostenlos", "Zahlen aus den Pflichtberichten der SEC (letzte 12 Monate), außerhalb der USA aus Geschäftsberichten über Yahoo, Analysten-Konsens von Yahoo. Auffällige Werte werden markiert, fehlende bleiben leer. „So rechnet Kairo“ zeigt jeden Rechenweg."],
   ["Im Screener", "Ansicht „Bewertung & Qualität“, eigene Filter für jede dieser Kennzahlen und die Vorlage „Wachstum + unter 5-J.-KGV + Net Cash“."]]],
@@ -16232,9 +16237,24 @@ function vcSpark(L, isPct) { const P = (L || []).map((v, i) => [i, v]).filter(x 
   const v = P.map(x => x[1]), lo = Math.min(...v), hi = Math.max(...v), n = P.length, up = v[n - 1] >= v[0];
   const pts = P.map((x, i) => `${(i / (n - 1) * 56 + 2).toFixed(1)},${(16 - (x[1] - lo) / ((hi - lo) || 1) * 13).toFixed(1)}`).join(" ");
   return `<svg class="vc-sp" viewBox="0 0 60 18" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${up ? "var(--up)" : "var(--down)"}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`; }
+// Forward-KGV-Verlauf mit Durchschnittslinie (wie TIKR/Koyfin): auf einen Blick, ob die Aktie für ihre Verhältnisse günstig ist
+function vcPeChart(S, avg, now) {
+  const P = (S || []).filter(x => x[1] != null); if (P.length < 24) return "";
+  const v = P.map(x => x[1]).concat(now ? [now] : []), lo = Math.min(...v, avg || Infinity) * .9, hi = Math.max(...v, avg || 0) * 1.05, W = 300, Hh = 64;
+  const X = i => (i / (S.length - 1) * (W - 8) + 4).toFixed(1), Y = x => (Hh - 6 - (x - lo) / ((hi - lo) || 1) * (Hh - 14)).toFixed(1);
+  let d = "", pen = false; S.forEach((x, i) => { if (x[1] == null) { pen = false; return; } d += `${pen ? "L" : "M"}${X(i)},${Y(x[1])}`; pen = true; });
+  const ya = avg ? Y(avg) : null, last = now ? `<circle cx="${X(S.length - 1)}" cy="${Y(now)}" r="3" fill="var(--text)"/>` : "";
+  return `<div class="vc-pe"><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" aria-label="Forward-KGV-Verlauf"><path d="${d}" fill="none" stroke="var(--muted)" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    ${ya ? `<line x1="0" x2="${W}" y1="${ya}" y2="${ya}" stroke="var(--text)" stroke-dasharray="3 3" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".6"/>` : ""}${last}</svg>
+    <div class="vc-pe-l"><span>${esc(S[0][0].slice(0, 4))}</span>${avg ? `<span>- - Ø 5 Jahre ${fmt(avg, 1)}</span>` : ""}<span>heute ${now ? fmt(now, 1) : "–"}</span></div></div>`;
+}
 function coVHtml(t) {
   const o = vcOf(t); if (!o) return getJson("vc.json") === undefined ? `<div class="co-empty">Lädt …</div>` : "";
-  const H = ((detOf(t) || {}).vc || {}).hist || {}, [md, mdl] = vcMed(o), cur = o.fcur || o.cur || "", Y = H.y || [];
+  const DV = (detOf(t) || {}).vc || {}, H = DV.hist || {}, [md, mdl] = vcMed(o), cur = o.fcur || o.cur || "", Y = H.y || [];
+  // tatsächliches Wachstum der letzten 3 Geschäftsjahre (p. a.) – ist die Prognose realistisch?
+  const gr3 = k => { const L = (H[k] || []).map(v => v != null && v > 0 ? v : null); const n = L.length; return n >= 4 && L[n - 1] && L[n - 4] ? (L[n - 1] / L[n - 4]) ** (1 / 3) - 1 : null; };
+  const span = (a, b) => a != null && b != null ? `Spanne der Analysten ${sgnPct(a, 0)} bis ${sgnPct(b, 0)}` : "";
+  const past = k => { const g = gr3(k); return g == null ? "" : `letzte 3 Jahre ${sgnPct(g, 0)} p. a.`; };
   const sp = (v, d = 1) => v == null ? "–" : sgnPct(v, d), num = (v, d = 1) => v == null ? "–" : fmt(v, d), big = v => v == null ? "–" : `${v < 0 ? "−" : ""}${fmtCap(Math.abs(v)).replace(" $", "")} ${esc(cur)}`;
   const tone = (v, good) => v == null ? "" : (good ? v > 0 : v < 0) ? "up" : (good ? v < 0 : v > 0) ? "down" : "";
   const cmp = (v, ref, lbl) => v == null || ref == null || !(ref > 0) || !(v > 0) ? "" : (r => `<span class="${r <= -.05 ? "up" : r >= .05 ? "down" : ""}">${Math.abs(r) < .005 ? "gleich" : `${pct(Math.abs(r), 0)} ${r < 0 ? "unter" : "über"}`}</span> ${lbl} ${fmt(ref, 1)}`)(v / ref - 1);
@@ -16243,12 +16263,12 @@ function coVHtml(t) {
   const row = (l, v, ref, cls) => `<div class="vc-r"><span>${l}</span><b class="${cls || ""}">${v}</b>${ref ? `<em>${ref}</em>` : ""}</div>`;
   const grp = (h, rows) => (rows = rows.filter(Boolean)).length ? `<div class="vc-g"><div class="co-kh">${h}</div>${rows.join("")}</div>` : "";
   const g1 = grp("Wächst die Firma weiter?", [
-    row("Umsatz nächstes Jahr", sp(o.rev_g1), "Analysten-Konsens gegenüber diesem Jahr", tone(o.rev_g1, 1)),
-    row("Gewinn je Aktie nächstes Jahr", sp(o.eps_g1), o.n_an ? `Konsens von ${o.n_an} Analysten` : "Analysten-Konsens", tone(o.eps_g1, 1)),
+    row("Umsatz nächstes Jahr", sp(o.rev_g1), [span(o.rev_g1_lo, o.rev_g1_hi) || "Analysten-Konsens gegenüber diesem Jahr", past("rev")].filter(Boolean).join(" · "), tone(o.rev_g1, 1)),
+    row("Gewinn je Aktie nächstes Jahr", sp(o.eps_g1), [o.n_an ? `${o.n_an} Analysten` : "", span(o.eps_g1_lo, o.eps_g1_hi), past("eps")].filter(Boolean).join(" · "), tone(o.eps_g1, 1)),
     row("Gewinnschätzung in 90 Tagen", sp(o.eps_rev90), o.eps_rev90 == null ? "" : o.eps_rev90 <= -.03 ? "Analysten senken ihre Erwartung – Warnsignal" : o.eps_rev90 >= .03 ? "Analysten heben ihre Erwartung" : "kaum verändert", o.eps_rev90 == null ? "" : o.eps_rev90 <= -.03 ? "down" : o.eps_rev90 >= .03 ? "up" : "")]);
   const fpe = o.fpe_ntm || o.fpe;
   const g2 = grp("Ist sie günstig?", [
-    row("Forward-KGV (nächste 12 Monate)", num(fpe), [o.fpe5 ? cmp(fpe, o.fpe5, "5-J.-Schnitt") : "", o.fpe10 ? `10-J.-Schnitt ${fmt(o.fpe10, 1)}` : "", md.fpe ? `${mdl} ${fmt(md.fpe, 1)}` : ""].filter(Boolean).join(" · ")),
+    row("Forward-KGV (nächste 12 Monate)", num(fpe), [o.fpe5 ? cmp(fpe, o.fpe5, "5-J.-Schnitt") : "", o.fpe10 ? `10-J.-Schnitt ${fmt(o.fpe10, 1)}` : "", md.fpe ? `${mdl} ${fmt(md.fpe, 1)}` : ""].filter(Boolean).join(" · ") + vcPeChart(DV.fpe_ser, o.fpe5, fpe)),
     o.fin ? row("Kurs / Buchwert", num(o.pb, 2), "") : row("Kurs / freier Cashflow", o.p_fcf ? num(o.p_fcf) : o.fcf != null && o.fcf <= 0 ? `<span class="down">negativ</span>` : "–", [o.fcf_yield ? `Rendite ${pct(o.fcf_yield, 1)}` : "", md.p_fcf ? `${mdl} ${fmt(md.p_fcf, 1)}` : ""].filter(Boolean).join(" · ")),
     o.fin ? "" : row("EV / EBITDA (12 Monate)", num(o.ev_ebitda), md.ev_ebitda ? `${mdl} ${fmt(md.ev_ebitda, 1)}` : ""),
     row("PEG", o.peg ? num(o.peg, 2) : "–", "Forward-KGV ÷ erwartetes Gewinnwachstum p. a.")]);
@@ -16270,6 +16290,8 @@ function coVHtml(t) {
     <details class="vc-how"><summary>So rechnet Kairo</summary><ul>
       <li><b>Letzte 12 Monate:</b> letztes Geschäftsjahr + laufendes Jahr bis zum letzten Quartal − gleicher Zeitraum im Vorjahr.</li>
       <li><b>Forward-KGV:</b> Kurs ÷ erwarteter Gewinn je Aktie der nächsten 12 Monate (Konsens, laufendes und nächstes Geschäftsjahr nach Restlaufzeit gewichtet).</li>
+      <li><b>Spanne der Analysten:</b> niedrigste und höchste einzelne Schätzung für das nächste Geschäftsjahr gegenüber dem Konsens für dieses Jahr. Je breiter, desto unsicherer die Prognose.</li>
+      <li><b>Letzte 3 Jahre:</b> tatsächliches Wachstum pro Jahr aus den Jahresberichten – zum Vergleich, ob die Prognose realistisch ist.</li>
       <li><b>5-/10-J.-Schnitt:</b> historische Analysten-Schätzungen gibt es nicht kostenlos – Kairo nimmt je Monat den Kurs ÷ tatsächlich erzielten bereinigten Gewinn der folgenden 4 Quartale. Zusätzlich speichert Kairo ab jetzt jede Woche das echte Forward-KGV.</li>
       <li><b>Freier Cashflow:</b> operativer Cashflow − Investitionen in Sachanlagen; „nach Aktienvergütung“ zieht zusätzlich die in Aktien gezahlten Gehälter ab.</li>
       <li><b>EV/EBITDA:</b> (Börsenwert + Finanzschulden − Barmittel) ÷ (operatives Ergebnis + Abschreibungen).</li>
