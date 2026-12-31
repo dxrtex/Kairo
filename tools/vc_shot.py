@@ -56,7 +56,7 @@ async def shots(url: str) -> list[str]:
                 await pg.evaluate("state.design = 'light'; save()"); await pg.reload(); await pg.wait_for_timeout(2500)
                 await pg.evaluate('document.querySelectorAll(".bmodal, #newsBox, .splash").forEach(x => x.remove())')
             for t in ("MSFT", "ADBE", "JPM"):
-                await pg.evaluate(f"state.cfLast = {t!r}; state.coTab = 'v'; save(); goSec('chart')")
+                await pg.evaluate(f"state.coTab = 'v'; save(); ctOpen({t!r}, {t!r})")
                 await pg.wait_for_timeout(3500)
                 el = await pg.query_selector("#ctCo")
                 if not el or not await pg.query_selector("#ctCo .vc"):
