@@ -55,6 +55,7 @@ async def shots(url: str) -> list[str]:
             if light:
                 await pg.evaluate("state.design = 'light'; save()"); await pg.reload(); await pg.wait_for_timeout(2500)
                 await pg.evaluate('document.querySelectorAll(".bmodal, #newsBox, .splash").forEach(x => x.remove())')
+            await pg.evaluate("getJson('vc.json')"); await pg.wait_for_timeout(2000)
             pick = await pg.evaluate("(() => { const h = data.results.map(r => r.ticker).filter(t => vcOf(t)); const b = h.find(t => (vcOf(t) || {}).fin); return [...h.filter(t => t !== b).slice(0, 2), ...(b ? [b] : [])]; })()")
             print(name, "fotografiere", pick, flush=True)
             for t in pick:
