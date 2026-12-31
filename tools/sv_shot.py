@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
-from app_smoke import GATE, LIVE  # noqa: E402
+from app_smoke import GATE, LIVE, SECS  # noqa: E402
 from backend import splitdetail, valuecheck  # noqa: E402
 
 SITE, OUT = ROOT / "site", ROOT / "shots"
@@ -74,6 +74,18 @@ async def shots(url: str) -> list[str]:
             await pg.wait_for_timeout(2500)
             await pg.evaluate(clean)
             await pg.screenshot(path=str(OUT / f"{name}_screener.png"))
+            if name == "ipad":              # Reste der Momentum-Strategie in allen Reitern suchen (sichtbarer Text)
+                import re
+                pat = re.compile(r"Top[ -]?10|Top 20|Momentum|Tausch|Strategie-Depot|Strategie-Test|Kairo-Treffer|Platz 1[–-]20|Puffer|Rangliste|Kaufen beim|Einstieg|Beobachten|70/30|Strategie", re.I)
+                for sec in SECS + ["markets", "watch"]:
+                    try:
+                        await pg.evaluate(f"state.ssT=''; goSec('{sec}')"); await pg.wait_for_timeout(1800); await pg.evaluate(clean)
+                        txt = await pg.evaluate("[...document.querySelectorAll('#main, .subnav, nav, .tabs')].map(x => x.innerText).join('\\n')")
+                    except Exception as exc:
+                        print("REST", sec, "Fehler", exc); continue
+                    hits = sorted({ln.strip()[:160] for ln in txt.split("\n") if pat.search(ln)})
+                    for h in hits:
+                        print("REST", sec, "|", h, flush=True)
             await ctx.close()
         await b.close()
     return errs

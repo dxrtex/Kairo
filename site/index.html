@@ -5808,7 +5808,7 @@ function sheetHtml(t) {
   const bn = v => v == null ? "–" : `${v < 0 ? "−" : ""}${fmtCap(Math.abs(v)).replace(" $", "")} ${esc(fc)}`, nm = (v, d = 1) => v == null ? "–" : fmt(v, d), pp = v => v == null ? "–" : pct(v, 1);
   const top = `<div class="hcard ss-top">
     <div class="ss-h">${cfAv(t)}<div class="ss-id"><h2>${esc(r.n || t)}</h2><div class="sc-tags"><span class="sc-tk">${esc(tkClean(t))}</span>${r.x ? `<span>${esc(r.x)}</span>` : ""}${f.sec || r.sec ? `<span>${esc(f.sec || r.sec)}</span>` : ""}${f.ind ? `<span>${esc(f.ind)}</span>` : ""}</div></div>
-      <span class="ss-act">${favBtn(t)}<button class="btn ghost sm" data-${byTicker(t) ? "chartgo" : "ctgo"}="${esc(t)}">Chart &amp; Details</button><button class="ss-x" data-ssclose aria-label="Steckbrief schließen">×</button></span></div>
+      <span class="ss-act">${favBtn(t)}<button class="btn ghost sm" data-ctchart data-${byTicker(t) ? "chartgo" : "ctgo"}="${esc(t)}">Chart &amp; Details</button><button class="ss-x" data-ssclose aria-label="Steckbrief schließen">×</button></span></div>
     <div class="ss-px"><b data-lq="${esc(t)}">${c != null ? fmt(c) : "–"}</b><small>${esc(cur)}</small>${d1 != null ? `<span class="${d1 >= 0 ? "up" : "down"}">${sgnPct(d1, 2)} heute</span>` : ""}
       ${S && S.t != null ? `<button class="sv-badge ${gc}" data-ssgo="u" title="Score aus festen Kriterien – Bereich 4"><b>${S.t}</b><small>Score · ${gl}</small></button>` : ""}</div>
     <div class="ss-pf">${pf("1 W.", r.d5)}${pf("1 M.", r.m1)}${pf("3 M.", r.m3)}${pf("YTD", r.ytd)}${pf("52 W.", f.w52)}</div>
@@ -5878,6 +5878,17 @@ function sheetHtml(t) {
     ${sheetSec("u", 4, "Urteil", "Feste Kriterien, Score 0–100", b4, null)}
     ${ds ? `<div class="hcard ss-ab"><div class="ct-nh">Über das Unternehmen</div><p class="co-desc open">${esc(ds)}</p></div>` : ""}</div>`;
 }
+// Überall in der App (Heute, Watchlist, Depot, Markt, News, Kalender, Insider …): Antippen einer Aktie öffnet den Steckbrief –
+// nicht mehr die alte Strategie-Karte. Ausdrückliche Chart-Knöpfe (data-chartgo, „Chart & Details“) führen weiter zum Chart.
+document.addEventListener("click", e => {
+  if (!STRAT_OFF) return;
+  const el = e.target.closest("[data-card], [data-ein], [data-open], [data-ctgo]"); if (!el || el.closest("[data-ctchart]") || el.hasAttribute("data-ctchart")) return;
+  if (el.closest(".cmdk, #cmdk, .ct-tb")) return;                     // Befehlsleiste und Chart-Werkzeugleiste: bleiben beim Chart
+  const t = el.dataset.card || el.dataset.ein || el.dataset.open || el.dataset.ctgo; if (!t || t.startsWith("^")) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  try { closeCard(); } catch (x) {} if ($("spm")) $("spm").hidden = true; if (state.fsv) { state.fsv = null; try { fsvRender(); } catch (x) {} }
+  sheetOpen(t);
+}, true);
 function sheetMount(t) { try { if (liveOn && liveOn()) liveKick([t], "scanner"); } catch (e) {} try { coLoad(t); } catch (e) {} }
 document.addEventListener("click", e => {
   const o = e.target.closest("[data-ssopen]"); if (o) { e.preventDefault(); sheetOpen(o.dataset.ssopen); return; }
