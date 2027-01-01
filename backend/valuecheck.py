@@ -50,6 +50,7 @@ FLOW = {   # Zeitraum-Werte
     "eps": ("EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"),
     "ocf": ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"),
     "capex": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsToAcquireOtherPropertyPlantAndEquipment"),  # Other…: Eli Lilly
+    "capl": ("PaymentsToAcquireEquipmentOnLease",),   # an Kunden vermietete Maschinen – zählen zu den Investitionen (Caterpillar)
     "sbc": ("ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"),
     "da": ("DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAndAmortization",
            "DepreciationAmortizationAndOther"),
@@ -216,8 +217,9 @@ def sec_part(facts: dict) -> dict | None:
         return None
     out: dict = {"src": "SEC"}
     T = {}
-    rev_end = ttm(F["rev"])[1] or ttm(F["ni"])[1]
-    for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da", "dep", "amort"):
+    # Stichtag = jüngster Stand von Umsatz, Gewinn oder operativem Cashflow (Umsatz-Tags werden teils aufgegeben – Exxon)
+    rev_end = max((e for e in (ttm(F[k])[1] for k in ("rev", "ni", "ocf")) if e), default=None)
+    for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "capl", "sbc", "da", "dep", "amort"):
         # Tags einzeln prüfen und nur aktuelle Werte nehmen: Ein Tag, den die Firma vor Jahren aufgegeben hat, lieferte sonst
         # einen uralten Wert (1.1.2027: AMD-Abschreibungen 0,26 Mrd. von 2020 statt 3,1 Mrd. → EV/EBITDA 92 statt 69).
         for fl in (F[k],) + tuple(flows(facts, (tag,), cur) for tag in FLOW[k]):
@@ -229,6 +231,8 @@ def sec_part(facts: dict) -> dict | None:
                 break
     if T.get("da") is None and T.get("dep") is not None:        # Abschreibungen getrennt gemeldet (Sachanlagen + immaterielle)
         T["da"] = T["dep"] + (T.get("amort") or 0)
+    if T.get("capex") is not None and T.get("capl"):
+        T["capex"] += T.pop("capl")
     out["ttm"] = T
     out["fcur"] = cur
     cash, ce = latest_stock(S["cash"])
