@@ -60,13 +60,18 @@ FLOW = {   # Zeitraum-Werte
 STOCK = {  # Stichtags-Werte (Bilanz)
     "cash": ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"),
     "sti": ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
-    "ltd": ("LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations"),
-    "ltdc": ("LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent"),
+    "ltd": ("LongTermDebtNoncurrent",),
+    "ltdc": ("LongTermDebtCurrent",),
+    "ltdcl": ("LongTermDebtAndCapitalLeaseObligations",),          # Schulden inkl. Finanzierungsleasing (dann nicht doppelt zählen)
+    "ltdclc": ("LongTermDebtAndCapitalLeaseObligationsCurrent",),
     "ltd_all": ("LongTermDebt",),
     "std": ("ShortTermBorrowings", "CommercialPaper"),
     "opl": ("OperatingLeaseLiability",),
     "opln": ("OperatingLeaseLiabilityNoncurrent",),
     "oplc": ("OperatingLeaseLiabilityCurrent",),
+    "fl": ("FinanceLeaseLiability",),                              # Finanzierungsleasing (1.1.2027: bei Microsoft ~70 Mrd. – fehlte)
+    "fln": ("FinanceLeaseLiabilityNoncurrent",),
+    "flc": ("FinanceLeaseLiabilityCurrent",),
     "eq": ("StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
 }
 FORMS = ("10-K", "10-Q", "10-K/A", "10-Q/A", "20-F", "40-F")
@@ -171,13 +176,17 @@ def _at(st: dict, e: str):
 
 def _debt(S: dict, e: str | None):
     """Finanzschulden inkl. Leasing am Stichtag (Definition wie bei StockAnalysis/S&P: Anleihen, Kredite, Leasing)."""
-    g = (lambda k: _at(S[k], e)) if e else (lambda k: latest_stock(S[k])[0])
-    lt, ltc, lta = g("ltd"), g("ltdc"), g("ltd_all")
-    core = (lt or 0) + (ltc or 0) if (lt is not None or ltc is not None) else lta
-    if core is None and g("std") is None and g("opl") is None and g("opln") is None:
+    g = (lambda k: _at(S[k], e) if k in S else None) if e else (lambda k: latest_stock(S[k])[0] if k in S else None)
+    lt, ltc, lta, lcl, lclc = g("ltd"), g("ltdc"), g("ltd_all"), g("ltdcl"), g("ltdclc")
+    if lcl is not None or lclc is not None:          # Finanzierungsleasing steckt schon in diesen Werten
+        core, fin = (lcl or 0) + (lclc or 0), 0
+    else:
+        core = (lt or 0) + (ltc or 0) if (lt is not None or ltc is not None) else lta
+        fin = g("fl") if g("fl") is not None else (g("fln") or 0) + (g("flc") or 0)
+    if core is None and g("std") is None and g("opl") is None and g("opln") is None and not fin:
         return None
     lease = g("opl") if g("opl") is not None else (g("opln") or 0) + (g("oplc") or 0)
-    return (core or 0) + (g("std") or 0) + (lease or 0)
+    return (core or 0) + (g("std") or 0) + (lease or 0) + (fin or 0)
 
 
 def sec_part(facts: dict) -> dict | None:

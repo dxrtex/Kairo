@@ -161,3 +161,16 @@ def test_cash_conversion():
                            PaymentsToAcquirePropertyPlantAndEquipment=[fact(*y, 50.0)]))
     o = V.derive(sec, {"mc": 1000.0})
     assert o["cconv"] == 0.8 and o["ni_ttm"] == 100
+
+
+def test_finanzierungsleasing_zaehlt_zu_den_schulden():
+    f = facts(LongTermDebtNoncurrent=[fact(None, "2026-09-30", 40.0)], OperatingLeaseLiability=[fact(None, "2026-09-30", 20.0)],
+              FinanceLeaseLiabilityNoncurrent=[fact(None, "2026-09-30", 65.0)], FinanceLeaseLiabilityCurrent=[fact(None, "2026-09-30", 5.0)])
+    S = {k: V.stocks(f, t) for k, t in V.STOCK.items()}
+    assert V._debt(S, None) == 130.0
+
+
+def test_leasing_nicht_doppelt_wenn_schon_in_den_schulden():
+    f = facts(LongTermDebtAndCapitalLeaseObligations=[fact(None, "2026-09-30", 100.0)], FinanceLeaseLiabilityNoncurrent=[fact(None, "2026-09-30", 30.0)])
+    S = {k: V.stocks(f, t) for k, t in V.STOCK.items()}
+    assert V._debt(S, None) == 100.0
