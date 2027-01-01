@@ -62,6 +62,8 @@ STOCK = {  # Stichtags-Werte (Bilanz)
     "sti": ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "DebtSecuritiesCurrent"),  # DebtSecuritiesCurrent: Nvidia seit 2026
     # langfristige Wertpapiere (Anleihen u. ä., keine Beteiligungen) – zählen wie bei S&P/StockAnalysis zu „Cash & Investments“
     # (1.1.2027: bei Micron rund 52 Mrd., bei Apple rund 80 Mrd.)
+    "mst": ("MarketableSecurities",),            # Wertpapiere gesamt (nur wenn größer als kurz- + langfristig einzeln)
+    "osti": ("OtherShortTermInvestments",),
     "lti": ("MarketableSecuritiesNoncurrent", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent", "HeldToMaturitySecuritiesNoncurrent", "DebtSecuritiesNoncurrent"),
     "ltd": ("LongTermDebtNoncurrent",),
     "ltdc": ("LongTermDebtCurrent",),
@@ -240,6 +242,11 @@ def sec_part(facts: dict) -> dict | None:
         return max(vals) if vals else None
     sti, lti = _best("sti"), _best("lti")
     sti = (sti or 0) + (lti or 0) if sti is not None or lti is not None else None
+    # Manche melden Wertpapiere nur als Gesamtposten (kurz- + langfristig) plus „sonstige kurzfristige Anlagen“
+    # (1.1.2027: Coca-Cola 2,9 + 0,2 Mrd. fehlten – Net Cash −30,1 statt −25,9 Mrd.)
+    alt = [v for v in (_best("mst"), _best("osti")) if v is not None]
+    if alt and sum(alt) > (sti or 0):
+        sti = sum(alt)
     out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, ce, recent=True) if ce else None, "eq": _recent(S["eq"], ce, 100) if ce else None, "end": ce}
     years = sorted(fiscal_years(F["rev"]) or fiscal_years(F["ni"]))[-11:]
     H: dict = {"y": [e[:10] for e in years]}
