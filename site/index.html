@@ -2295,7 +2295,7 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 .sv-ub i { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; } .sv-ub em { display: block; height: 100%; background: var(--text); border-radius: 999px; }
 .sv-fz { margin: 14px 0 2px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); font-size: 14px; line-height: 1.45; } .sv-fz b { font-weight: 700; }
 .sv-calc { font-size: 12px; color: var(--muted); margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
-.sv-sc { font-variant-numeric: tabular-nums; } .scr-rk { width: 1%; color: var(--muted); } .scr-rk b { color: var(--text); font-weight: 700; } .sv-sc.up { color: var(--up); } .sv-sc.down { color: var(--down); }
+.sv-sc { font-variant-numeric: tabular-nums; } .scr-t th.scr-rk, .scr-t td.scr-rk { width: 28px !important; min-width: 0 !important; max-width: 40px; padding-left: 10px !important; padding-right: 0 !important; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; position: static !important; } .sv-sc.up { color: var(--up); } .sv-sc.down { color: var(--down); }
 @media (max-width: 640px) { .sv-fcs { grid-template-columns: 1fr 1fr; } .sv-fc { grid-template-columns: 1fr; padding: 11px 12px; } .sv-fc > b { font-size: 17px; white-space: nowrap; } .sv-fc > em { justify-self: start; } .sv-r { grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, 1fr); } .sv-r > .sv-d { grid-column: 2 / -1; padding-top: 0; margin-top: -4px; } .sv-rh > .sv-d { display: none; } .sv-u { gap: 14px; } .sv-us { width: 78px; height: 78px; } .sv-us b { font-size: 26px; } }
 @media (max-width: 640px) { .ss-px > b { font-size: 28px; } .ss-id h2 { font-size: 19px; } .ss-act .btn { display: none; } .ss-k { flex-basis: 40%; } }
 .strat-off .tab[data-sec="entry"], .strat-off .tab[data-sec="strat"], .strat-off .tab[data-sec="game"] { display: none !important; }
@@ -5762,7 +5762,7 @@ function vcScore(o, f) {
   if (!o) return null; if (VC_SCW.has(o)) return VC_SCW.get(o);
   const skip = o.fin ? /Cashflow|Operative Marge|Net Cash|ROIC/ : /Eigenkapitalrendite/;
   // Schätzung unplausibel (z. B. Einheiten bei Yahoo vertauscht): Forward-KGV unter 30 % des KGV → Schätz-Kriterien nicht prüfbar
-  const sus = o.fpe_ntm && o.pe && o.fpe_ntm / o.pe < .3, est = /nächstes Jahr|Gewinnschätzung|Forward-KGV|PEG/;
+  const sus = o.fpe_ntm && ((o.pe && o.fpe_ntm / o.pe < .3) || (o.fpe5 && o.fpe_ntm / o.fpe5 < .35)), est = /nächstes Jahr|Gewinnschätzung|Forward-KGV|PEG/;
   const R = VC_CRIT.filter(([, l]) => !skip.test(l)).map(([a, l, fn]) => ({ a, l, ok: sus && est.test(l) ? null : fn(o, f || {}) })), A = {};
   for (const x of R) { if (x.ok == null) continue; const s = A[x.a] || (A[x.a] = { y: 0, n: 0 }); s.n++; if (x.ok) s.y++; }
   // Score nur mit genug prüfbaren Kriterien je Bereich – sonst käme eine Aktie mit Datenlücken zu leicht auf 100
@@ -5883,7 +5883,7 @@ function sheetHtml(t) {
   const devs = [["Forward-KGV", o.fpe_vs5], ["KGV", o.pe_vs5], ["Kurs/FCF", o.fin ? null : o.pfcf_vs5], ["PEG", o.peg_vs5]].filter(x => x[1] != null).map(([l, v]) => `${l} ${sgnPct(v, 0)}`).join(", ");
   const warn = [];
   if (br >= .5 && ((o.eps_g1 != null && o.eps_g1 < 0) || (o.eps_rev90 != null && o.eps_rev90 <= -.03))) warn.push("Günstig, aber die Gewinnerwartung sinkt – mögliche Value-Falle: Der Markt preist schwächere Zahlen ein.");
-  if (S.sus) warn.push("Die Analysten-Schätzungen wirken unplausibel (Forward-KGV unter 30 % des KGV) – Forecast, Forward-KGV und PEG zählen deshalb nicht.");
+  if (S.sus) warn.push("Die Analysten-Schätzungen wirken unplausibel (Forward-KGV unter 30 % des KGV oder unter 35 % des eigenen 5-Jahres-Schnitts – meist ein Einheiten- oder Datenfehler bei Yahoo). Forecast, Forward-KGV und PEG zählen deshalb nicht; bitte bei der Firma gegenprüfen.");
   if (S.reit) warn.push("REIT (Immobilien-Trust): KGV und freier Cashflow sind hier wenig aussagekräftig, üblich ist Kurs/FFO – dafür gibt es keine kostenlosen Daten. Deshalb kein Score.");
   else if (S.t == null) warn.push("Zu wenige prüfbare Kriterien für einen Score – es fehlen Daten (meist Vorjahre oder Analysten-Schätzungen).");
   if (S.cap) warn.push(`Score auf 54 begrenzt: Nur ${B.y} von ${B.n} Bewertungskriterien erfüllt – ohne Bewertung wären es ${S.raw}. Eine teure Aktie gilt nie als „überzeugend“.`);
@@ -6123,8 +6123,8 @@ function screenerHtml() {
     <div class="sc-tb scr-tb">${preSel}${act.join("")}<button class="sc-btn${SCR_UI.f ? " on" : ""}" data-scrfo>＋ Filter</button>${nAct > 1 ? `<button class="hlink scr-rs" data-scrpre="">Zurücksetzen</button>` : ""}
       <span class="sc-tb-r"><span class="sc-cnt"><span class="sc-n">${fmt(list.length, 0)} Aktien</span>${gl("scr")}</span>${nAct && !svCur ? `<button class="sc-btn" data-scrsave title="Screen speichern" aria-label="Screen speichern">☆</button>` : ""}${svCur ? `<button class="sc-btn" data-scrsvdel="${esc(svCur.id)}" title="Gespeicherten Screen löschen" aria-label="Screen löschen">${IC.trash}</button>` : ""}<button class="sc-btn spalten${SCR_UI.c ? " on" : ""}" data-scrco>Spalten</button></span></div>
     ${panel}${colsPn}${nl}${views}
-    <div class="table-wrap"><table class="scr-t"><thead><tr>${RK ? `<th class="num scr-rk">Platz</th>` : ""}${COLS.map(([k, l]) => `<th class="${k === "n" || k === "sec" || k === "tr" ? "" : "num "}${S.k === k ? "sorted" + (S.asc ? " asc" : "") : ""}" data-scrs="${k}">${l}</th>`).join("")}</tr></thead>
-      <tbody>${shown.map((r, i) => `<tr>${RK ? `<td class="num scr-rk">${scrVal(r, "v_sc") != null ? `<b>${i + 1}</b>` : ""}</td>` : ""}${COLS.map(([k]) => `<td class="${k === "n" || k === "sec" || k === "tr" ? "" : "num"}">${cell(r, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="table-wrap"><table class="scr-t"><thead><tr>${RK ? `<th class="scr-rk">#</th>` : ""}${COLS.map(([k, l]) => `<th class="${k === "n" || k === "sec" || k === "tr" ? "" : "num "}${S.k === k ? "sorted" + (S.asc ? " asc" : "") : ""}" data-scrs="${k}">${l}</th>`).join("")}</tr></thead>
+      <tbody>${shown.map((r, i) => `<tr>${RK ? `<td class="scr-rk">${scrVal(r, "v_sc") != null ? i + 1 : ""}</td>` : ""}${COLS.map(([k]) => `<td class="${k === "n" || k === "sec" || k === "tr" ? "" : "num"}">${cell(r, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     ${list.length > shown.length ? `<div class="row-actions" style="justify-content:center;margin:12px 0"><button class="btn ghost" data-scrmore>Weitere ${fmt(Math.min(240, list.length - shown.length), 0)} anzeigen</button></div>` : ""}
     <div class="note" style="margin:8px 2px 0">Stand: letzter Scan. Kurse und Kennzahlen aus dem Kairo-Scan (alle Aktien ab 2 Mrd. $ Börsenwert). Keine Anlageberatung.</div></div>`;
 }
