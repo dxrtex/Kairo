@@ -5893,6 +5893,7 @@ function sheetHtml(t) {
   else if (vcCyc(o, DV)) warn.push("Zyklische Firma: Gewinne schwanken mit der Konjunktur – ein niedriges KGV allein ist hier kein verlässliches Zeichen für „günstig“.");
   if (o.n_an != null && o.n_an < 3) warn.push("Weniger als 3 Analysten – die Forecast-Werte sind wenig belastbar.");
   (o.fl || []).forEach(x => { if (VC_FLAG[x] && x !== "wenige_analysten") warn.push(VC_FLAG[x]); });
+  vcXc(o).forEach(x => warn.push("Daten unsicher – " + x));
   // Fazit in einem Satz: was die Aktie ausmacht – aus den erfüllten Bereichen, mit den wichtigsten Zahlen
   const Fr = S.A.f && S.A.f.n ? S.A.f.y / S.A.f.n : null, Qr = S.A.q && S.A.q.n ? S.A.q.y / S.A.q.n : null;
   const head = br == null ? "" : br >= .75 ? (Fr >= .75 ? "Historischer Rabatt bei starkem Wachstum" : Fr != null && Fr < .5 ? "Günstig – aber schwache Aussichten" : "Historischer Rabatt")
@@ -16548,6 +16549,11 @@ const VC_FLAG = { om_unplausibel: "Operative Marge außerhalb von ±100 % – We
   berichte_veraltet: "Berichtszahlen älter als 6 Monate (Firma meldet nur jährlich) – die Werte der letzten 12 Monate sind entsprechend alt",
   wenige_analysten: "Weniger als 3 Analysten – Konsens-Werte (Umsatz/Gewinn nächstes Jahr, Forward-KGV, PEG) wenig belastbar" };
 const VC_FILL = { oi: "operatives Ergebnis", da: "Abschreibungen", sbc: "Aktienvergütung" };
+// Gegenprobe mit drei Quellen (SEC-Bericht, Yahoo-Kennzahlen, Yahoo-Quartalsberichte): widerspricht unsere Rohzahl,
+// zählen die davon abhängigen Kriterien nicht (Werte entfernt) – hier steht, welche Zahl und warum
+const VC_XC = { rev: "Umsatz (12 Monate)", ni: "Nettogewinn (12 Monate)", ocf: "Operativer Cashflow (12 Monate)", ebitda: "EBITDA (12 Monate)", netcash: "Net Cash" };
+const vcXc = o => Object.entries(o.xc || {}).map(([k, [a, b, c, v]]) => b == null && c == null ? `${VC_XC[k] || k}: Abschreibungen unplausibel klein im Verhältnis zu den Investitionen – EBITDA und EV/EBITDA zählen nicht.` : `${VC_XC[k] || k}: SEC-Bericht ${svAmt(a)}, Yahoo ${svAmt(b)}, Yahoo-Quartalsberichte ${svAmt(c)} – ${v === "falsch"
+  ? "die beiden anderen Quellen stimmen überein, die SEC-Auswertung nicht" : "die Quellen widersprechen sich"}. Davon abhängige Kriterien zählen nicht.`);
 function vcSpark(L, isPct) { const P = (L || []).map((v, i) => [i, v]).filter(x => x[1] != null && isFinite(x[1])).slice(-6); if (P.length < 3) return "";
   const v = P.map(x => x[1]), lo = Math.min(...v), hi = Math.max(...v), n = P.length, up = v[n - 1] >= v[0];
   const pts = P.map((x, i) => `${(i / (n - 1) * 56 + 2).toFixed(1)},${(16 - (x[1] - lo) / ((hi - lo) || 1) * 13).toFixed(1)}`).join(" ");
@@ -16596,13 +16602,14 @@ function coVHtml(t) {
   const g4 = o.fin ? "" : grp("Ist die Bilanz solide?", [
     row(o.netcash != null && o.netcash < 0 ? "Nettoschulden" : "Net Cash", o.netcash == null ? "–" : big(Math.abs(o.netcash)), o.netcash == null ? "" : o.netcash >= 0 ? "mehr Barmittel als Finanzschulden" : o.netdebt_ebitda != null ? `${fmt(o.netdebt_ebitda, 1)} × EBITDA` : "", o.netcash == null ? "" : o.netcash >= 0 ? "up" : o.netdebt_ebitda > 3 ? "down" : "")]);
   const g5 = grp("Wird mein Anteil verwässert?", [row("Aktienanzahl in 3 Jahren", sp(o.sh3), o.sh3 == null ? "" : o.sh3 <= -.01 ? "Rückkäufe – dein Anteil wächst" : o.sh3 >= .06 ? "deutlich mehr Aktien – dein Anteil schrumpft" : o.sh3 >= .02 ? "leichte Verwässerung" : "stabil", tone(-(o.sh3 ?? 0) || null, 1))]);
-  const gen = (getJson("vc.json") || {}).generated, fl = (o.fl || []).map(k => VC_FLAG[k]).filter(Boolean), yf = (o.yf || []).map(k => VC_FILL[k]).filter(Boolean);
+  const gen = (getJson("vc.json") || {}).generated, fl = (o.fl || []).map(k => VC_FLAG[k]).filter(Boolean).concat(vcXc(o).map(x => "Daten unsicher – " + x)), yf = (o.yf || []).map(k => VC_FILL[k]).filter(Boolean);
   const src = o.src === "SEC" ? `Pflichtberichte der SEC (10-K/10-Q), letzte 12 Monate bis ${dateDE(o.ttm_end)}` : o.src === "Yahoo" ? `Geschäftsberichte über Yahoo Finance, letzte 12 Monate bis ${dateDE(o.ttm_end)}` : "keine Berichtszahlen";
   return `<div class="vc">${o.fin ? `<div class="co-note">Bank/Versicherung: freier Cashflow, Marge und Net Cash sind hier nicht aussagekräftig – stattdessen Kurs/Buchwert und Eigenkapitalrendite.</div>` : ""}
     <div class="vc-k">${g1}${g2}${g3}${g4}${g5}</div>
     ${fl.length || yf.length ? `<div class="vc-warn">${fl.map(x => `<div><i class="vdot y"></i>${esc(x)}</div>`).join("")}${yf.length ? `<div><i class="vdot y"></i>Aus Yahoo ergänzt (fehlte in den SEC-Daten): ${esc(yf.join(", "))}</div>` : ""}</div>` : ""}
-    <div class="vc-src">Quellen: ${src} · Analysten-Konsens von Yahoo Finance · Stand ${gen ? dateDE(gen) : "–"}. Beträge in ${esc(cur)}.</div>
+    <div class="vc-src">Quellen: ${src}${o.src === "SEC" && !o.fin ? (o.xc ? " · Gegenprobe mit Yahoo: Abweichung, siehe oben" : " · Gegenprobe mit Yahoo bestanden (Umsatz, Gewinn, Cashflow, Net Cash)") : ""} · Analysten-Konsens von Yahoo Finance · Stand ${gen ? dateDE(gen) : "–"}. Beträge in ${esc(cur)}.</div>
     <details class="vc-how"><summary>So rechnet Kairo</summary><ul>
+      <li><b>Gegenprobe:</b> Umsatz, Nettogewinn, operativer Cashflow und Net Cash aus den SEC-Berichten werden mit Yahoo verglichen. Weichen sie ab, entscheiden die Yahoo-Quartalsberichte als dritte Quelle. Bestätigt keine zweite Quelle unsere Zahl, zählen die davon abhängigen Kriterien nicht. Kleine Bilanzdifferenzen (unter 3 % vom Börsenwert, z. B. Leasing) ändern keine Kennzahl spürbar und werden nicht gewertet. EBITDA grenzt Yahoo anders ab (ohne Sonderposten); hier prüft Kairo stattdessen, ob die Abschreibungen zu den Investitionen passen.</li>
       <li><b>Letzte 12 Monate:</b> letztes Geschäftsjahr + laufendes Jahr bis zum letzten Quartal − gleicher Zeitraum im Vorjahr.</li>
       <li><b>Forward-KGV:</b> Kurs ÷ erwarteter Gewinn je Aktie der nächsten 12 Monate (Konsens, laufendes und nächstes Geschäftsjahr nach Restlaufzeit gewichtet).</li>
       <li><b>Spanne der Analysten:</b> niedrigste und höchste einzelne Schätzung für das nächste Geschäftsjahr gegenüber dem Konsens für dieses Jahr. Je breiter, desto unsicherer die Prognose.</li>

@@ -256,3 +256,8 @@ def test_xcheck_netcash_small_diff_and_lti():
     # langfristige Wertpapiere: Yahoo zählt sie nicht – ohne sie stimmt es → ok (Apple)
     yh = {"fcur": "USD", "yi": {"cash": 15e9, "debt": 8e9}}
     assert V.xcheck(_sec(lti=80e9, sti=85e9), yh, 100e9, lambda: {}) == {}
+
+
+def test_da_check():
+    assert V.da_check({"ttm": {"rev": 45e9, "capex": 2e9, "da": .26e9, "oi": 8e9}})["ebitda"][3] == "unsicher"   # AMD-Fall
+    assert V.da_check({"ttm": {"rev": 45e9, "capex": 2e9, "da": 3e9, "oi": 8e9}}) == {}

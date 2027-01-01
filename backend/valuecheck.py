@@ -800,7 +800,7 @@ XC_DROP = {
     "ebitda": ("ebitda", "ev_ebitda", "netdebt_ebitda"),
     "netcash": ("netcash", "nc_mc", "nc_vs5", "ev_ebitda", "netdebt_ebitda", "roic"),
 }
-XC_TOL = {"rev": .05, "ni": .10, "ocf": .10, "ebitda": .20, "netcash": .15}
+XC_TOL = {"rev": .05, "ni": .10, "ocf": .10, "netcash": .15}
 
 
 def _agree(a, b, tol: float, absmin: float = 0.0) -> bool:
@@ -820,9 +820,10 @@ def xcheck(sec: dict, yh: dict, mc_rep: float | None, get_stmt) -> dict:
     if (yh.get("fcur") or "USD") != (sec.get("fcur") or "USD"):
         return {}
     ours = {"rev": T.get("rev"), "ni": T.get("ni"), "ocf": T.get("ocf"),
-            "ebitda": T["oi"] + T["da"] if T.get("oi") is not None and T.get("da") is not None else None,
             "netcash": (B.get("cash") or 0) + (B.get("sti") or 0) - B["debt"] if B.get("cash") is not None and B.get("debt") is not None else None}
-    yv = {"rev": yi.get("rev"), "ni": yi.get("ni"), "ocf": yi.get("ocf"), "ebitda": yi.get("ebitda"),
+    # EBITDA nicht im Quellenvergleich: Yahoo rechnet Sonderposten heraus (1.1.2027: Bill, Teva, Edwards – anders abgegrenzt,
+    # nicht falsch). Stattdessen Plausibilität der Abschreibungen (der AMD-Fehler) in apply_xcheck/da_check.
+    yv = {"rev": yi.get("rev"), "ni": yi.get("ni"), "ocf": yi.get("ocf"),
           "netcash": yi["cash"] - yi["debt"] if yi.get("cash") is not None and yi.get("debt") is not None else None}
     absmin = {"netcash": .03 * mc_rep if mc_rep else 0.0}
     st, out = None, {}
@@ -842,13 +843,21 @@ def xcheck(sec: dict, yh: dict, mc_rep: float | None, get_stmt) -> dict:
                 st = {}
         s3, b3 = st.get("ttm") or {}, st.get("bal") or {}
         c = {"rev": s3.get("rev"), "ni": s3.get("ni"), "ocf": s3.get("ocf"),
-             "ebitda": s3["oi"] + s3["da"] if s3.get("oi") is not None and s3.get("da") is not None else None,
              "netcash": (b3.get("cash") or 0) + (b3.get("sti") or 0) - b3["debt"] if b3.get("cash") is not None and b3.get("debt") is not None else None}[k]
         if any(_agree(x, c, XC_TOL[k], absmin.get(k, 0)) for x in alts):
             continue                              # Yahoo-Kennzahl veraltet oder anders abgegrenzt, Berichte bestätigen uns
         verdict = "falsch" if _agree(b, c, XC_TOL[k], absmin.get(k, 0)) else "unsicher"
         out[k] = [a, b, c, verdict]
     return out
+
+
+def da_check(sec: dict) -> dict:
+    """Abschreibungen unplausibel klein (unter 20 % der Investitionen bei nennenswerten Investitionen) → EBITDA unsicher."""
+    T = sec.get("ttm") or {}
+    da, capex, rev = T.get("da"), T.get("capex"), T.get("rev")
+    if da is None or not capex or not rev or capex < .02 * rev or da >= .2 * capex:
+        return {}
+    return {"ebitda": [T["oi"] + da if T.get("oi") is not None else None, None, None, "unsicher"]}
 
 
 def apply_xcheck(o: dict, xc: dict) -> None:
@@ -876,7 +885,7 @@ def one(t: str, cik: int | None) -> dict | None:
     if sec and o.get("src") == "SEC" and not yh.get("fin"):
         import yfinance as yf
         mc_rep = yh["mc"] / (yh.get("fx") or 1.0) if yh.get("mc") else None
-        apply_xcheck(o, xcheck(sec, yh, mc_rep, lambda: yahoo_stmt(yf.Ticker(t))))
+        apply_xcheck(o, {**xcheck(sec, yh, mc_rep, lambda: yahoo_stmt(yf.Ticker(t))), **da_check(sec)})
     o["sec"], o["ind"] = yh.get("sec"), yh.get("ind")
     if yh.get("stmt_err"):
         o["stmt_err"] = yh["stmt_err"]
