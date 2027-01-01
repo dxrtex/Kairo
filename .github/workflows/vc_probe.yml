@@ -13,16 +13,11 @@ jobs:
       - run: pip install -r requirements.txt
       - run: |
           python - <<'PY'
-          from backend.earnfast import ciks
           from backend import valuecheck as V
-          cm = ciks()
-          K = ("mc","rev_ttm","ni_ttm","fcf","ebitda","netcash","om","ev_ebitda","pe","fpe","fpe_ntm","p_fcf","roic","fpe5","pe5","pfcf5","cconv")
-          for tk in ["META","LLY","DXCM","AMD","VRT","MSFT","AAPL","JPM"]:
-              try:
-                  o = V.one(tk, cm.get(tk))
-                  print("==", tk, {k: (round(o[k]/1e9,3) if k in ("mc","rev_ttm","ni_ttm","fcf","ebitda","netcash") and o.get(k) is not None else o.get(k)) for k in K}, flush=True)
-              except Exception as e:
-                  print("==", tk, "ERR", e, flush=True)
+          for i in range(3):
+              yh = V.yahoo_part("META", need_stmt=False)
+              q = yh.get("q") or []
+              print("==", i, "px", yh.get("px"), "mc", yh.get("mc"), "q", q[-5:], "sum4", round(sum(a for _, a in q[-4:]),2), flush=True)
           PY
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
