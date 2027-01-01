@@ -13,16 +13,13 @@ jobs:
       - run: pip install -r requirements.txt
       - run: |
           python - <<'PY'
-          import requests
-          from backend.earnfast import _sec_ua, ciks
+          from backend.earnfast import ciks
           from backend import valuecheck as V
           cm = ciks()
-          f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm['NVDA']):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
-          for tag in sorted(f):
-              if any(w in tag for w in ("Securities", "Investments", "Marketable", "CashAndCash")):
-                  st = V.stocks(f, (tag,))
-                  v = st.get("2026-10-25")
-                  if v: print("==", tag, round(v[0]/1e9, 2), flush=True)
+          for tk in ["NVDA","META","AMD"]:
+              o = V.one(tk, cm.get(tk))
+              print("==", tk, {k: (round(v,4) if isinstance(v,float) else v) for k, v in o.items() if not isinstance(v,(list,dict))}, flush=True)
+              print("==", tk, "bal", o.get("bal") if isinstance(o.get("bal"),dict) else "", flush=True)
           PY
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}

@@ -59,10 +59,10 @@ FLOW = {   # Zeitraum-Werte
 }
 STOCK = {  # Stichtags-Werte (Bilanz)
     "cash": ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"),
-    "sti": ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+    "sti": ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "DebtSecuritiesCurrent"),  # DebtSecuritiesCurrent: Nvidia seit 2026
     # langfristige Wertpapiere (Anleihen u. ä., keine Beteiligungen) – zählen wie bei S&P/StockAnalysis zu „Cash & Investments“
     # (1.1.2027: bei Micron rund 52 Mrd., bei Apple rund 80 Mrd.)
-    "lti": ("MarketableSecuritiesNoncurrent", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent", "HeldToMaturitySecuritiesNoncurrent"),
+    "lti": ("MarketableSecuritiesNoncurrent", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent", "HeldToMaturitySecuritiesNoncurrent", "DebtSecuritiesNoncurrent"),
     "ltd": ("LongTermDebtNoncurrent",),
     "ltdc": ("LongTermDebtCurrent",),
     "ltdcl": ("LongTermDebtAndCapitalLeaseObligations",),          # Schulden inkl. Finanzierungsleasing (dann nicht doppelt zählen)
