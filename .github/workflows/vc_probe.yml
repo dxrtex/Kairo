@@ -17,12 +17,12 @@ jobs:
           from backend.earnfast import _sec_ua, ciks
           from backend import valuecheck as V
           cm = ciks()
-          for t in ["NVDA","GOOGL","MSFT","AAPL","MU","COST","META"]:
-              f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[t]):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
-              b = V.sec_part(f)["bal"]
-              S = {k: V.stocks(f, tg) for k, tg in V.STOCK.items()}
-              comp = {k: (lambda v: round(v/1e9,2) if v is not None else None)(V._recent(S[k], b["end"])) for k in ("ltd","ltdc","ltd_all","ltdcl","ltdclc","std","opl","opln","oplc","fl","fln","flc")}
-              print("==", t, b["end"], "cash", round((b["cash"] or 0)/1e9,2), "sti", round((b["sti"] or 0)/1e9,2), "debt", round((b["debt"] or 0)/1e9,2), "netcash", round(((b["cash"] or 0)+(b["sti"] or 0)-(b["debt"] or 0))/1e9,2), comp, flush=True)
+          f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm['NVDA']):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
+          for tag in sorted(f):
+              if any(w in tag for w in ("Securities", "Investments", "Marketable", "CashAndCash")):
+                  st = V.stocks(f, (tag,))
+                  v = st.get("2026-10-25")
+                  if v: print("==", tag, round(v[0]/1e9, 2), flush=True)
           PY
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
