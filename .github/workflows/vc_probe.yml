@@ -1,0 +1,23 @@
+name: vc probe (temporär)
+on:
+  push:
+    branches: [claude/vc-leases]
+    paths: [backend/valuecheck.py, .github/workflows/vc_probe.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m backend.valuecheck --tickers MSFT,AAPL,COST,KO,AMZN > /dev/null
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+      - run: |
+          python - <<'PY'
+          import json
+          d = json.load(open("vc_sample.json"))
+          for t, o in d.items():
+              print("==", t, {k: o.get(k) for k in ("netcash","nc5","ev_ebitda","netdebt_ebitda","ebitda","mc")})
+          PY
