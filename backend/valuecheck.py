@@ -247,13 +247,14 @@ def sec_part(facts: dict) -> dict | None:
         vals = [v for v in vals if v is not None]
         return max(vals) if vals else None
     sti, lti = _best("sti"), _best("lti")
+    lti_only = lti
     sti = (sti or 0) + (lti or 0) if sti is not None or lti is not None else None
     # Manche melden Wertpapiere nur als Gesamtposten (kurz- + langfristig) plus „sonstige kurzfristige Anlagen“
     # (1.1.2027: Coca-Cola 2,9 + 0,2 Mrd. fehlten – Net Cash −30,1 statt −25,9 Mrd.)
     alt = [v for v in (_best("mst"), _best("osti")) if v is not None]
     if alt and sum(alt) > (sti or 0):
         sti = sum(alt)
-    out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, ce, recent=True) if ce else None, "eq": _recent(S["eq"], ce, 100) if ce else None, "end": ce}
+    out["bal"] = {"cash": cash, "sti": sti, "lti": lti_only, "debt": _debt(S, ce, recent=True) if ce else None, "eq": _recent(S["eq"], ce, 100) if ce else None, "end": ce}
     years = sorted(fiscal_years(F["rev"]) or fiscal_years(F["ni"]))[-11:]
     H: dict = {"y": [e[:10] for e in years]}
     for k in ("rev", "gp", "cogs", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da", "eps", "sh"):
@@ -660,6 +661,9 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
             pass
     yh: dict = {"cur": info.get("currency"), "mc": _num(info.get("marketCap")), "fpe": _num(info.get("forwardPE")), "px": _num(info.get("currentPrice")),
                 "pb": _num(info.get("priceToBook")), "sec": info.get("sector"), "ind": info.get("industry"), "rm": _num(info.get("recommendationMean"))}
+    # zweite Quelle für die Gegenprobe (Yahoo-Kennzahlen, Berichtswährung): letzte 12 Monate und Bilanz
+    yh["yi"] = {"rev": _num(info.get("totalRevenue")), "ni": _num(info.get("netIncomeToCommon")), "ocf": _num(info.get("operatingCashflow")),
+                "ebitda": _num(info.get("ebitda")), "cash": _num(info.get("totalCash")), "debt": _num(info.get("totalDebt"))}
     ind = str(info.get("industry") or "").lower()
     yh["fin"] = info.get("sector") == "Financial Services" and any(w in ind for w in FIN_IND)
     fc = info.get("financialCurrency")
@@ -787,6 +791,77 @@ def yahoo_stmt(tk) -> dict | None:
     return {"src": "Yahoo", "ttm": T, "bal": B, "hist": H, "ttm_end": str(qi.columns[0])[:10] if qi is not None and len(qi.columns) else None}
 
 
+# ------------------------------------------------------------------ Gegenprobe mit mehreren Quellen
+# Welche Werte hängen an welcher Rohzahl? Ist eine Rohzahl unsicher, fallen diese Werte weg (Kriterium „nicht prüfbar“)
+XC_DROP = {
+    "rev": ("rev_ttm", "om", "om_vs5", "fcf_m"),
+    "ni": ("ni_ttm", "cconv", "cc_vs5"),
+    "ocf": ("fcf", "fcf_sbc", "fcf_m", "fcf_yield", "p_fcf", "pfcf_vs5", "fcf_vs5", "cconv", "cc_vs5"),
+    "ebitda": ("ebitda", "ev_ebitda", "netdebt_ebitda"),
+    "netcash": ("netcash", "nc_mc", "nc_vs5", "ev_ebitda", "netdebt_ebitda", "roic"),
+}
+XC_TOL = {"rev": .05, "ni": .10, "ocf": .10, "ebitda": .20, "netcash": .15}
+
+
+def _agree(a, b, tol: float, absmin: float = 0.0) -> bool:
+    if a is None or b is None:
+        return False
+    d = abs(a - b)
+    return d <= tol * max(abs(a), abs(b)) or d <= absmin
+
+
+def xcheck(sec: dict, yh: dict, mc_rep: float | None, get_stmt) -> dict:
+    """Eigene Rohzahlen (SEC) gegen Yahoo-Kennzahlen prüfen; bei Abweichung entscheidet eine dritte Quelle
+    (Yahoo-Quartalsberichte). Ergebnis je Rohzahl: [eigen, Yahoo, Yahoo-Berichte, Urteil]; Urteil „ok“ wird nicht gespeichert.
+    Urteil „falsch“: beide anderen Quellen stimmen überein, die eigene nicht. „unsicher“: keine zwei Quellen stimmen überein.
+    Kleine Beträge zählen nicht: Bilanzdifferenzen unter 3 % vom Börsenwert ändern keine Kennzahl spürbar."""
+    yi = yh.get("yi") or {}
+    T, B = sec.get("ttm") or {}, sec.get("bal") or {}
+    if (yh.get("fcur") or "USD") != (sec.get("fcur") or "USD"):
+        return {}
+    ours = {"rev": T.get("rev"), "ni": T.get("ni"), "ocf": T.get("ocf"),
+            "ebitda": T["oi"] + T["da"] if T.get("oi") is not None and T.get("da") is not None else None,
+            "netcash": (B.get("cash") or 0) + (B.get("sti") or 0) - B["debt"] if B.get("cash") is not None and B.get("debt") is not None else None}
+    yv = {"rev": yi.get("rev"), "ni": yi.get("ni"), "ocf": yi.get("ocf"), "ebitda": yi.get("ebitda"),
+          "netcash": yi["cash"] - yi["debt"] if yi.get("cash") is not None and yi.get("debt") is not None else None}
+    absmin = {"netcash": .03 * mc_rep if mc_rep else 0.0}
+    st, out = None, {}
+    for k, a in ours.items():
+        b = yv.get(k)
+        if a is None or b is None:
+            continue
+        alts = [a]
+        if k == "netcash" and B.get("lti"):      # Yahoo zählt langfristige Wertpapiere nicht zu Cash – beide Lesarten gelten
+            alts.append(a - B["lti"])
+        if any(_agree(x, b, XC_TOL[k], absmin.get(k, 0)) for x in alts):
+            continue
+        if st is None:
+            try:
+                st = get_stmt() or {}
+            except Exception:
+                st = {}
+        s3, b3 = st.get("ttm") or {}, st.get("bal") or {}
+        c = {"rev": s3.get("rev"), "ni": s3.get("ni"), "ocf": s3.get("ocf"),
+             "ebitda": s3["oi"] + s3["da"] if s3.get("oi") is not None and s3.get("da") is not None else None,
+             "netcash": (b3.get("cash") or 0) + (b3.get("sti") or 0) - b3["debt"] if b3.get("cash") is not None and b3.get("debt") is not None else None}[k]
+        if any(_agree(x, c, XC_TOL[k], absmin.get(k, 0)) for x in alts):
+            continue                              # Yahoo-Kennzahl veraltet oder anders abgegrenzt, Berichte bestätigen uns
+        verdict = "falsch" if _agree(b, c, XC_TOL[k], absmin.get(k, 0)) else "unsicher"
+        out[k] = [a, b, c, verdict]
+    return out
+
+
+def apply_xcheck(o: dict, xc: dict) -> None:
+    """Unsichere Rohzahlen: abhängige Kennzahlen entfernen (der Score zählt sie dann als „nicht prüfbar“)."""
+    if not xc:
+        return
+    o["xc"] = {k: [_r(v[0]), _r(v[1]), _r(v[2]), v[3]] for k, v in xc.items()}
+    drop = sorted({d for k in xc for d in XC_DROP[k] if o.get(d) is not None})
+    for d in drop:
+        o[d] = None
+    o["xc_drop"] = drop
+
+
 # ------------------------------------------------------------------ Lauf
 def one(t: str, cik: int | None) -> dict | None:
     sec = None
@@ -798,6 +873,10 @@ def one(t: str, cik: int | None) -> dict | None:
             sec = sec_part(r.json().get("facts", {}).get("us-gaap", {}))
     yh = yahoo_part(t, need_stmt=sec is None)
     o = derive(sec, yh)
+    if sec and o.get("src") == "SEC" and not yh.get("fin"):
+        import yfinance as yf
+        mc_rep = yh["mc"] / (yh.get("fx") or 1.0) if yh.get("mc") else None
+        apply_xcheck(o, xcheck(sec, yh, mc_rep, lambda: yahoo_stmt(yf.Ticker(t))))
     o["sec"], o["ind"] = yh.get("sec"), yh.get("ind")
     if yh.get("stmt_err"):
         o["stmt_err"] = yh["stmt_err"]

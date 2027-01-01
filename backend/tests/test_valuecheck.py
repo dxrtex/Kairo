@@ -214,3 +214,45 @@ def test_q_complete():
     assert V.q_complete(q, "2026-09-30")
     assert not V.q_complete(q[:1], "2026-09-30")
     assert V.q_complete(q, None)
+
+
+def _sec(rev=100e9, ni=20e9, ocf=30e9, oi=25e9, da=5e9, cash=10e9, sti=5e9, lti=None, debt=8e9):
+    return {"fcur": "USD", "ttm": {"rev": rev, "ni": ni, "ocf": ocf, "oi": oi, "da": da},
+            "bal": {"cash": cash, "sti": sti, "lti": lti, "debt": debt}}
+
+
+def test_xcheck_agree_no_stmt_needed():
+    yh = {"fcur": "USD", "yi": {"rev": 101e9, "ni": 20.5e9, "ocf": 29e9, "ebitda": 31e9, "cash": 15e9, "debt": 8.5e9}}
+    called = []
+    assert V.xcheck(_sec(), yh, 500e9, lambda: called.append(1)) == {}
+    assert not called                       # dritte Quelle nur bei Abweichung
+
+
+def test_xcheck_ours_wrong_when_others_agree():
+    # eigener operativer Cashflow ohne Investitionen o. Ä. falsch: Yahoo-Kennzahl und Yahoo-Berichte sagen 20
+    yh = {"fcur": "USD", "yi": {"rev": 100e9, "ocf": 20e9}}
+    xc = V.xcheck(_sec(), yh, 500e9, lambda: {"ttm": {"ocf": 20.5e9}, "bal": {}})
+    assert xc["ocf"][3] == "falsch"
+    o = {"fcf": 25e9, "p_fcf": 20.0, "rev_ttm": 100e9}
+    V.apply_xcheck(o, xc)
+    assert o["fcf"] is None and o["p_fcf"] is None and o["rev_ttm"] == 100e9 and "fcf" in o["xc_drop"]
+
+
+def test_xcheck_stmt_confirms_ours():
+    yh = {"fcur": "USD", "yi": {"ocf": 20e9}}      # Yahoo-Kennzahl veraltet, Berichte bestätigen uns
+    assert V.xcheck(_sec(), yh, 500e9, lambda: {"ttm": {"ocf": 30.2e9}, "bal": {}}) == {}
+
+
+def test_xcheck_unsure_when_nothing_agrees():
+    yh = {"fcur": "USD", "yi": {"rev": 60e9}}
+    xc = V.xcheck(_sec(), yh, 500e9, lambda: {"ttm": {"rev": 80e9}, "bal": {}})
+    assert xc["rev"][3] == "unsicher"
+
+
+def test_xcheck_netcash_small_diff_and_lti():
+    # Differenz unter 3 % vom Börsenwert zählt nicht (z. B. Leasing bei Yahoo in den Schulden)
+    yh = {"fcur": "USD", "yi": {"cash": 15e9, "debt": 20e9}}
+    assert V.xcheck(_sec(), yh, 1000e9, lambda: {}) == {}
+    # langfristige Wertpapiere: Yahoo zählt sie nicht – ohne sie stimmt es → ok (Apple)
+    yh = {"fcur": "USD", "yi": {"cash": 15e9, "debt": 8e9}}
+    assert V.xcheck(_sec(lti=80e9, sti=85e9), yh, 100e9, lambda: {}) == {}
