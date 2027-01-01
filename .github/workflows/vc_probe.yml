@@ -17,15 +17,17 @@ jobs:
           from backend.earnfast import ciks, _sec_ua
           from backend import valuecheck as V
           cm = ciks()
-          f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm['LLY']):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
-          for tag in sorted(f):
-              if tag.startswith("Payments") and ("Property" in tag or "Productive" in tag or "Capital" in tag):
-                  v, e = V.ttm(V.flows(f, (tag,)))
-                  print("== LLY capex", tag, round(v/1e9,3) if v else v, e, flush=True)
-          K = ("mc","rev_ttm","ni_ttm","fcf","ebitda","netcash","om","ev_ebitda","pe","fpe","fpe_ntm","p_fcf","roic","fpe5","pe5","pfcf5","cconv")
-          for tk in ["LLY","KO"]:
-              o = V.one(tk, cm.get(tk))
-              print("==", tk, {k: (round(o[k]/1e9,3) if k in ("mc","rev_ttm","ni_ttm","fcf","ebitda","netcash") and o.get(k) is not None else o.get(k)) for k in K}, flush=True)
+          for tk in ["KO","NVDA"]:
+              f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[tk]):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
+              sec = V.sec_part(f); e = sec["bal"]["end"]
+              print("==", tk, e, {k: (round(v/1e9,3) if isinstance(v,(int,float)) else v) for k, v in sec["bal"].items()}, flush=True)
+              for tag in sorted(f):
+                  if any(w in tag for w in ("Investment", "Securities", "Cash", "Debt", "Borrow", "Lease", "CommercialPaper")) and "Proceeds" not in tag and "Payments" not in tag:
+                      st = V.stocks(f, (tag,)); v = st.get(e)
+                      if v and abs(v[0]) > 2e8: print("==", tk, tag, round(v[0]/1e9,3), flush=True)
+          K = ("fcf","p_fcf","cconv")
+          o = V.one("LLY", cm.get("LLY"))
+          print("== LLY", {k: o.get(k) for k in K}, flush=True)
           PY
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}

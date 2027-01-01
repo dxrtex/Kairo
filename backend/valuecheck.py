@@ -49,7 +49,7 @@ FLOW = {   # Zeitraum-Werte
     "tax": ("IncomeTaxExpenseBenefit",),
     "eps": ("EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"),
     "ocf": ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"),
-    "capex": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"),
+    "capex": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsToAcquireOtherPropertyPlantAndEquipment"),  # Other…: Eli Lilly
     "sbc": ("ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"),
     "da": ("DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAndAmortization",
            "DepreciationAmortizationAndOther"),
