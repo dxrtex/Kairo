@@ -13,13 +13,23 @@ jobs:
       - run: pip install -r requirements.txt
       - run: |
           python - <<'PY'
-          from backend.earnfast import ciks
+          import requests, time
+          from backend.earnfast import ciks, _sec_ua
           from backend import valuecheck as V
           cm = ciks()
-          for tk in ["NVDA","META","AMD"]:
-              o = V.one(tk, cm.get(tk))
-              print("==", tk, {k: (round(v,4) if isinstance(v,float) else v) for k, v in o.items() if not isinstance(v,(list,dict))}, flush=True)
-              print("==", tk, "bal", o.get("bal") if isinstance(o.get("bal"),dict) else "", flush=True)
+          for tk in ["META","AMD","VRT"]:
+              f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[tk]):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
+              sec = V.sec_part(f)
+              print("==", tk, "T", {k: round(v/1e9,3) for k, v in sec["ttm"].items()}, "bal", sec["bal"], flush=True)
+              for tag in sorted(f):
+                  if any(w in tag for w in ("Depreciation", "Amortization")) and "Accumulated" not in tag:
+                      v, e = V.ttm(V.flows(f, (tag,)))
+                      if v: print("==", tk, "DA", tag, round(v/1e9,3), e, flush=True)
+              yh = V.yahoo_part(tk, need_stmt=False)
+              print("==", tk, "q", yh.get("q", [])[-6:], "qe", yh.get("qe", [])[-6:], flush=True)
+              print("==", tk, "est", {k: v for k, v in (yh.get("est") or {}).items() if not isinstance(v, (list, dict))}, flush=True)
+              o = V.derive(sec, yh)
+              print("==", tk, "o", {k: (round(v,4) if isinstance(v,float) else v) for k, v in o.items() if not isinstance(v,(list,dict))}, flush=True)
           PY
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
