@@ -357,6 +357,13 @@ def pe_history(pxm: dict | None, ser: list, years: int) -> dict | None:
     return {"avg": round(statistics.fmean(vals), 2), "med": round(statistics.median(vals), 2), "n": len(vals), "ser": line}
 
 
+def q_complete(q: list | None, ttm_end: str | None) -> bool:
+    """Enthält die Quartalsliste schon den Bericht zum jüngsten Quartal laut SEC? (Meldung liegt nach dem Quartalsende.)"""
+    if not ttm_end:
+        return True
+    return bool(q) and _d(q[-1][0]) > _d(ttm_end)
+
+
 def ntm_eps(est: dict, q: list, now: float | None = None) -> float | None:
     """Gewinn je Aktie der nächsten 12 Monate = noch offene Quartale des laufenden Geschäftsjahres (Jahresschätzung minus
     schon gemeldete Quartale) + anteilig das nächste Geschäftsjahr. Genauer als die reine Zeitgewichtung, weil schon
@@ -422,6 +429,11 @@ def five_year(out: dict, src: dict, yh: dict, fx: float) -> dict:
     # KGV (letzte 12 Monate, bereinigt) gegen Monats-Schnitt der letzten 5 Jahre
     t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
     r["pe"] = round(px / t4, 2) if px and t4 and t4 > 0 and px / t4 < 500 else None
+    if not q_complete(q, out.get("ttm_end")):
+        # Yahoo liefert das jüngste Quartal manchmal (noch) nicht – dann Börsenwert ÷ Gewinn der letzten 12 Monate laut Bericht
+        # (1.1.2027: Meta-KGV sprang je nach Abruf zwischen 24,0 und 26,8)
+        ni = out.get("ni_ttm")
+        r["pe"] = _ratio(out.get("mc") or yh.get("mc"), ni, fx) if ni and ni > 0 else None
     h = pe_history(pxm, ttm_eps_series(q), 5) if len(q) >= 8 else None
     if h:
         r["pe5"], r["pe_vs5"] = h["avg"], _vs(r["pe"], h["avg"])
@@ -502,7 +514,7 @@ def derive(sec: dict | None, yh: dict) -> dict:
     fpe = yh.get("fpe")
     out["fpe"] = round(fpe, 2) if fpe and 0 < fpe < 500 else None
     # eigenes Forward-KGV auf die nächsten 12 Monate (gleiche Basis wie die Nachbildung des 5-/10-Jahres-Schnitts)
-    e4 = ntm_eps(est, yh.get("q") or [])
+    e4 = ntm_eps(est, yh.get("q") or []) if q_complete(yh.get("q"), out.get("ttm_end")) else None
     if e4 is not None:
         est["eps_next4"] = e4
     px, e4n = yh.get("px"), est.get("eps_next4")

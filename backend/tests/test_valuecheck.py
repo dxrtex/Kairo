@@ -207,3 +207,10 @@ def test_stale_tag_ignored():
     }
     T = V.sec_part(facts)["ttm"]
     assert T["rev"] == 120 and T["da"] == 6
+
+
+def test_q_complete():
+    q = [["2026-07-29", 6.18], ["2026-10-21", 3.83]]
+    assert V.q_complete(q, "2026-09-30")
+    assert not V.q_complete(q[:1], "2026-09-30")
+    assert V.q_complete(q, None)
