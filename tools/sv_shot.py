@@ -19,7 +19,7 @@ from app_smoke import GATE, LIVE, SECS  # noqa: E402
 from backend import splitdetail, valuecheck  # noqa: E402
 
 SITE, OUT = ROOT / "site", ROOT / "shots"
-TS = ["AMD", "MSFT", "JPM", "SAP.DE"]
+TS = ["VRT", "MU", "O", "COST", "MSFT"]
 
 
 def merge(sample: Path) -> None:

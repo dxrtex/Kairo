@@ -143,6 +143,7 @@ def test_fuenf_jahres_vergleich_und_jahrestabelle():
     r = V.five_year(out, {"hist": H}, {"q": q, "pxm": pxm, "px": 80.0, "mc": 800.0, "est": {"rev0": 110.0, "rev1": 120.0, "eps0": 4.4, "eps1": 4.8, "n0": 5, "n": 4}}, 1.0)
     assert r["om5"] == 0.2 and r["om_vs5"] == 0.25          # 25 % heute gegen Ø 20 %
     assert r["fcf5"] == 20 and r["fcf_vs5"] == 0.5 and r["nc5"] == 40 and r["nc_vs5"] == 0.0
+    assert r["cc5"] == round(20 / 15, 4)                     # freier Cashflow 20 ÷ Nettogewinn 15 je Jahr
     assert r["pe"] == 20.0 and r["pe5"] == 20.0 and r["pe_vs5"] == 0.0
     assert r["pfcf5"] == 40.0 and r["pfcf_vs5"] == -0.5     # Börsenwert 800 ÷ freier Cashflow 20 je Jahr
     fy = r["fy"]
@@ -152,3 +153,11 @@ def test_fuenf_jahres_vergleich_und_jahrestabelle():
 
 def test_vorzeichenwechsel_ohne_prozent():
     assert V._vs(-5, 10) is None and V._vs(5, -10) is None and V._vs(12, 10) == 0.2
+
+
+def test_cash_conversion():
+    y = ("2025-01-01", "2025-12-31")
+    sec = V.sec_part(facts(Revenues=[fact(*y, 1000.0)], NetIncomeLoss=[fact(*y, 100.0)], NetCashProvidedByUsedInOperatingActivities=[fact(*y, 130.0)],
+                           PaymentsToAcquirePropertyPlantAndEquipment=[fact(*y, 50.0)]))
+    o = V.derive(sec, {"mc": 1000.0})
+    assert o["cconv"] == 0.8 and o["ni_ttm"] == 100
