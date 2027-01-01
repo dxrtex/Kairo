@@ -527,7 +527,8 @@ def derive(sec: dict | None, yh: dict) -> dict:
             out["fpe_ser"] = h["ser"]                 # Verlauf für den Chart (wie TIKR/Koyfin): 10 Jahre, sonst 5
     if out["fpe_ntm"] and out.get("fpe5"):
         out["fpe_vs5"] = round(out["fpe_ntm"] / out["fpe5"] - 1, 4)
-    fcf = T["ocf"] - (T.get("capex") or 0) if T.get("ocf") is not None else None
+    # ohne gemeldete Investitionen kein freier Cashflow (sonst würde der operative Cashflow als FCF gelten – Eli Lilly 1.1.2027)
+    fcf = T["ocf"] - T["capex"] if T.get("ocf") is not None and T.get("capex") is not None else None
     fcf_s = fcf - (T.get("sbc") or 0) if fcf is not None else None
     out["fcf"], out["fcf_sbc"] = _r(fcf), _r(fcf_s)
     out["sbc_share"] = round(T["sbc"] / fcf, 4) if T.get("sbc") is not None and fcf and fcf > 0 else None
