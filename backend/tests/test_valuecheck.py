@@ -192,3 +192,18 @@ def test_langfristige_wertpapiere_zaehlen_zum_cash():
               LongTermDebtNoncurrent=[fact(None, "2026-08-31", 5.0)])
     sec = V.sec_part(f)
     assert sec["bal"]["sti"] == 60.0 and V.derive(sec, {"mc": 1000.0})["netcash"] == 115
+
+
+def test_stale_tag_ignored():
+    """Ein aufgegebener Tag mit altem Wert darf nicht in die letzten 12 Monate rutschen (AMD-Abschreibungen)."""
+    def row(s, e, v, fy="2026-11-01"):
+        return {"start": s, "end": e, "val": v, "filed": fy, "form": "10-Q"}
+    facts = {
+        "Revenues": {"units": {"USD": [row("2025-01-01", "2025-12-31", 100, "2026-02-01"), row("2026-01-01", "2026-09-30", 90), row("2025-01-01", "2025-09-30", 70)]}},
+        "NetIncomeLoss": {"units": {"USD": [row("2025-01-01", "2025-12-31", 10, "2026-02-01"), row("2026-01-01", "2026-09-30", 9), row("2025-01-01", "2025-09-30", 7)]}},
+        "DepreciationDepletionAndAmortization": {"units": {"USD": [row("2019-01-01", "2019-12-31", 1, "2020-02-01")]}},
+        "OtherDepreciationAndAmortization": {"units": {"USD": [row("2025-01-01", "2025-12-31", 4, "2026-02-01"), row("2026-01-01", "2026-09-30", 3), row("2025-01-01", "2025-09-30", 3)]}},
+        "AmortizationOfIntangibleAssets": {"units": {"USD": [row("2025-01-01", "2025-12-31", 2, "2026-02-01"), row("2026-01-01", "2026-09-30", 2), row("2025-01-01", "2025-09-30", 2)]}},
+    }
+    T = V.sec_part(facts)["ttm"]
+    assert T["rev"] == 120 and T["da"] == 6

@@ -53,7 +53,7 @@ FLOW = {   # Zeitraum-Werte
     "sbc": ("ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"),
     "da": ("DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAndAmortization",
            "DepreciationAmortizationAndOther"),
-    "dep": ("Depreciation",),
+    "dep": ("Depreciation", "OtherDepreciationAndAmortization"),   # AMD: Abschreibungen ohne immaterielle in „Other…“
     "amort": ("AmortizationOfIntangibleAssets",),
     "sh": ("WeightedAverageNumberOfDilutedSharesOutstanding",),
 }
@@ -214,12 +214,17 @@ def sec_part(facts: dict) -> dict | None:
         return None
     out: dict = {"src": "SEC"}
     T = {}
+    rev_end = ttm(F["rev"])[1] or ttm(F["ni"])[1]
     for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da", "dep", "amort"):
-        v, e = ttm(F[k])
-        if v is not None:
-            T[k] = v
-            if k == "rev":
-                out["ttm_end"] = e
+        # Tags einzeln prüfen und nur aktuelle Werte nehmen: Ein Tag, den die Firma vor Jahren aufgegeben hat, lieferte sonst
+        # einen uralten Wert (1.1.2027: AMD-Abschreibungen 0,26 Mrd. von 2020 statt 3,1 Mrd. → EV/EBITDA 92 statt 69).
+        for fl in (F[k],) + tuple(flows(facts, (tag,), cur) for tag in FLOW[k]):
+            v, e = ttm(fl)
+            if v is not None and (not rev_end or abs((_d(rev_end) - _d(e)).days) <= 100):
+                T[k] = v
+                if k == "rev":
+                    out["ttm_end"] = e
+                break
     if T.get("da") is None and T.get("dep") is not None:        # Abschreibungen getrennt gemeldet (Sachanlagen + immaterielle)
         T["da"] = T["dep"] + (T.get("amort") or 0)
     out["ttm"] = T
