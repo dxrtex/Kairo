@@ -37,7 +37,8 @@ def test_schulden_inklusive_leasing():
     assert V._debt(S, None) == 120.0
 
 
-def test_kennzahlen_aus_sec():
+def test_kennzahlen_aus_sec(monkeypatch):
+    monkeypatch.setattr(V, "_today", lambda: V._d("2025-03-01"))
     y = ("2024-01-01", "2024-12-31")
     f = facts(Revenues=[fact(*y, 1000.0)], OperatingIncomeLoss=[fact(*y, 250.0)], NetIncomeLoss=[fact(*y, 200.0)],
               IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest=[fact(*y, 260.0)],
@@ -261,3 +262,9 @@ def test_xcheck_netcash_small_diff_and_lti():
 def test_da_check():
     assert V.da_check({"ttm": {"rev": 45e9, "capex": 2e9, "da": .26e9, "oi": 8e9}})["ebitda"][3] == "unsicher"   # AMD-Fall
     assert V.da_check({"ttm": {"rev": 45e9, "capex": 2e9, "da": 3e9, "oi": 8e9}}) == {}
+
+
+def test_sec_uralt_wird_verworfen(monkeypatch):
+    monkeypatch.setattr(V, "_today", lambda: V._d("2027-01-01"))
+    y = ("2010-01-01", "2010-12-31")
+    assert V.sec_part(facts(Revenues=[fact(*y, 1000.0)], NetIncomeLoss=[fact(*y, 200.0)])) is None

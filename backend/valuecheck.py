@@ -66,11 +66,13 @@ STOCK = {  # Stichtags-Werte (Bilanz)
     "mst": ("MarketableSecurities",),            # Wertpapiere gesamt (nur wenn größer als kurz- + langfristig einzeln)
     "osti": ("OtherShortTermInvestments",),
     "lti": ("MarketableSecuritiesNoncurrent", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent", "HeldToMaturitySecuritiesNoncurrent", "DebtSecuritiesNoncurrent"),
-    "ltd": ("LongTermDebtNoncurrent",),
-    "ltdc": ("LongTermDebtCurrent",),
+    # Anleihen/Kredite: manche Firmen nutzen „Notes“-Tags statt LongTermDebt (1.1.2027 per Gegenprobe gefunden: Teva 12,7 Mrd.,
+    # Applied Digital 6,3 Mrd., Urban Edge 1,6 Mrd. fehlten)
+    "ltd": ("LongTermDebtNoncurrent", "LongTermNotesAndLoans", "LongTermNotesPayable"),
+    "ltdc": ("LongTermDebtCurrent", "NotesPayableCurrent", "DebtCurrent"),
     "ltdcl": ("LongTermDebtAndCapitalLeaseObligations",),          # Schulden inkl. Finanzierungsleasing (dann nicht doppelt zählen)
     "ltdclc": ("LongTermDebtAndCapitalLeaseObligationsCurrent",),
-    "ltd_all": ("LongTermDebt",),
+    "ltd_all": ("LongTermDebt", "NotesAndLoansPayable", "NotesPayable"),
     "std": ("ShortTermBorrowings", "CommercialPaper"),
     "opl": ("OperatingLeaseLiability",),
     "opln": ("OperatingLeaseLiabilityNoncurrent",),
@@ -81,6 +83,10 @@ STOCK = {  # Stichtags-Werte (Bilanz)
     "eq": ("StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
 }
 FORMS = ("10-K", "10-Q", "10-K/A", "10-Q/A", "20-F", "40-F")
+
+
+def _today() -> date:                        # eigene Funktion, damit Tests ein festes Datum setzen können
+    return date.today()
 
 
 def _d(s: str) -> date:
@@ -219,6 +225,8 @@ def sec_part(facts: dict) -> dict | None:
     T = {}
     # Stichtag = jüngster Stand von Umsatz, Gewinn oder operativem Cashflow (Umsatz-Tags werden teils aufgegeben – Exxon)
     rev_end = max((e for e in (ttm(F[k])[1] for k in ("rev", "ni", "ocf")) if e), default=None)
+    if rev_end and (_today() - _d(rev_end)).days > 550:
+        return None     # SEC-Zahlen uralt (Firma meldet nicht mehr per XBRL, z. B. Barrick: Stand 2010) → Yahoo-Berichte nehmen
     for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "capl", "sbc", "da", "dep", "amort"):
         # Tags einzeln prüfen und nur aktuelle Werte nehmen: Ein Tag, den die Firma vor Jahren aufgegeben hat, lieferte sonst
         # einen uralten Wert (1.1.2027: AMD-Abschreibungen 0,26 Mrd. von 2020 statt 3,1 Mrd. → EV/EBITDA 92 statt 69).

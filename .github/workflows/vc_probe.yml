@@ -13,26 +13,28 @@ jobs:
       - run: pip install -r requirements.txt
       - run: |
           python - <<'PY'
-          import requests
-          from backend.earnfast import ciks, _sec_ua
+          import random, time
+          from backend.earnfast import ciks
           from backend import valuecheck as V
           cm = ciks()
-          for tk in ["CAT","TEVA","APLD","HGV","UE","B"]:
+          fixed = ["MSFT","NVDA","COST","MU","JPM","GOOGL","AAPL","META","AMD","VRT","DXCM","LLY","KO","CAT","XOM","PYPL","UNH","TEVA","APLD","UE","B"]
+          pool = sorted(t for t in cm if t.isalpha() and len(t) <= 4)
+          random.seed(11); sample = fixed + random.sample(pool, 80)
+          n = bad = 0
+          for tk in sample:
               try:
-                  f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[tk]):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"].get("us-gaap", {})
-                  sec = V.sec_part(f)
-                  if not sec:
-                      print("==", tk, "no sec", flush=True); continue
-                  e = sec["bal"]["end"]
-                  print("==", tk, e, sec.get("ttm_end"), {k: (round(v/1e9,3) if isinstance(v,(int,float)) else v) for k, v in sec["bal"].items()}, {k: round(v/1e9,2) for k, v in sec["ttm"].items() if k in ("rev","ni","ocf")}, flush=True)
-                  S = {k: V.stocks(f, tg) for k, tg in V.STOCK.items()}
-                  print("==", tk, "parts", {k: (lambda v: round(v/1e9,2) if v is not None else None)(V._recent(S[k], e)) for k in ("ltd","ltdc","ltd_all","ltdcl","ltdclc","std","opl","opln","oplc","fl","fln","flc")}, flush=True)
-                  for tag in sorted(f):
-                      if any(w in tag for w in ("Debt", "Borrow", "NotesPayable", "Securitiz", "Mortgage", "Loans")) and not any(w in tag for w in ("Proceeds", "Repay", "Payments", "Interest", "Receivable", "Securities")):
-                          v = V._recent(V.stocks(f, (tag,)), e, 100)
-                          if v and abs(v) > 1e8: print("==", tk, " ", tag, round(v/1e9,2), flush=True)
-              except Exception as ex:
-                  print("==", tk, "ERR", ex, flush=True)
+                  o = V.one(tk, cm.get(tk))
+              except Exception as e:
+                  print("== ERR", tk, e, flush=True); continue
+              n += 1
+              if tk in ("TEVA","APLD","UE","B"):
+                  print("== FIX", tk, o.get("src"), "netcash", round((o.get("netcash") or 0)/1e9, 2), "ni", round((o.get("ni_ttm") or 0)/1e9, 2), "fcf", round((o.get("fcf") or 0)/1e9, 2), flush=True)
+              if o.get("xc"):
+                  bad += 1
+                  print("== XC", tk, o.get("ind"), {k: [round(x/1e9, 2) if isinstance(x, (int, float)) else x for x in v] for k, v in o["xc"].items()}, "mc", round((o.get("mc") or 0)/1e9, 1), flush=True)
+              time.sleep(0.5)
+          print("== SUMME", n, "geprüft,", bad, "mit Abweichung", flush=True)
+          PY
           PY
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
