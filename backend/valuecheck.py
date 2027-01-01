@@ -231,6 +231,8 @@ def sec_part(facts: dict) -> dict | None:
                 break
     if T.get("da") is None and T.get("dep") is not None:        # Abschreibungen getrennt gemeldet (Sachanlagen + immaterielle)
         T["da"] = T["dep"] + (T.get("amort") or 0)
+    if T.get("rev") is None and T.get("ni") is None:
+        return None     # keine Jahreszahlen (z. B. neue Holding-Gesellschaft wie Exxon 2026) → Yahoo-Berichte nehmen
     if T.get("capex") is not None and T.get("capl"):
         T["capex"] += T.pop("capl")
     out["ttm"] = T
