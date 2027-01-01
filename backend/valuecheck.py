@@ -60,6 +60,9 @@ FLOW = {   # Zeitraum-Werte
 STOCK = {  # Stichtags-Werte (Bilanz)
     "cash": ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"),
     "sti": ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+    # langfristige Wertpapiere (Anleihen u. ä., keine Beteiligungen) – zählen wie bei S&P/StockAnalysis zu „Cash & Investments“
+    # (1.1.2027: bei Micron rund 52 Mrd., bei Apple rund 80 Mrd.)
+    "lti": ("MarketableSecuritiesNoncurrent", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent", "HeldToMaturitySecuritiesNoncurrent"),
     "ltd": ("LongTermDebtNoncurrent",),
     "ltdc": ("LongTermDebtCurrent",),
     "ltdcl": ("LongTermDebtAndCapitalLeaseObligations",),          # Schulden inkl. Finanzierungsleasing (dann nicht doppelt zählen)
@@ -209,7 +212,8 @@ def sec_part(facts: dict) -> dict | None:
     out["ttm"] = T
     out["fcur"] = cur
     cash, ce = latest_stock(S["cash"])
-    sti = latest_stock(S["sti"])[0]
+    sti, lti = latest_stock(S["sti"])[0], latest_stock(S["lti"])[0]
+    sti = (sti or 0) + (lti or 0) if sti is not None or lti is not None else None
     out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, None), "eq": latest_stock(S["eq"])[0], "end": ce}
     years = sorted(fiscal_years(F["rev"]) or fiscal_years(F["ni"]))[-11:]
     H: dict = {"y": [e[:10] for e in years]}
@@ -218,6 +222,7 @@ def sec_part(facts: dict) -> dict | None:
         H[k] = [next((v for ee, v in fy.items() if abs((_d(ee) - _d(e)).days) <= 10), None) for e in years]
     for k in ("cash", "sti", "eq"):
         H[k] = [_at(S[k], e) for e in years]
+    H["sti"] = [(a or 0) + (b or 0) if a is not None or b is not None else None for a, b in zip(H["sti"], [_at(S["lti"], e) for e in years])]
     H["debt"] = [_debt(S, e) for e in years]
     H["gp"] = [g if g is not None else (r - c if r is not None and c is not None else None) for g, r, c in zip(H["gp"], H["rev"], H["cogs"])]
     del H["cogs"]

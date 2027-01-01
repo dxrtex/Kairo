@@ -183,3 +183,12 @@ def test_gewinn_naechste_12_monate_ohne_gemeldete_quartale():
     e = V.ntm_eps({"eps0": 20.0, "eps1": 24.0, "lfy": lfy}, q, datetime(2027, 1, 1).timestamp())
     assert e == (20.0 - 4.0) + 24.0 / 4                      # 3 offene Quartale + 1 Quartal des nächsten Jahres
     assert V.ntm_eps({"eps0": 20.0, "eps1": 24.0}, q) is None
+
+
+def test_langfristige_wertpapiere_zaehlen_zum_cash():
+    y = ("2025-09-01", "2026-08-31")
+    f = facts(Revenues=[fact(*y, 1000.0)], CashAndCashEquivalentsAtCarryingValue=[fact(None, "2026-08-31", 60.0)],
+              ShortTermInvestments=[fact(None, "2026-08-31", 10.0)], MarketableSecuritiesNoncurrent=[fact(None, "2026-08-31", 50.0)],
+              LongTermDebtNoncurrent=[fact(None, "2026-08-31", 5.0)])
+    sec = V.sec_part(f)
+    assert sec["bal"]["sti"] == 60.0 and V.derive(sec, {"mc": 1000.0})["netcash"] == 115
