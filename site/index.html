@@ -5762,15 +5762,16 @@ function vcScore(o, f) {
   if (!o) return null; if (VC_SCW.has(o)) return VC_SCW.get(o);
   const skip = o.fin ? /Cashflow|Operative Marge|Net Cash|ROIC/ : /Eigenkapitalrendite/;
   // Schätzung unplausibel (z. B. Einheiten bei Yahoo vertauscht): Forward-KGV unter 30 % des KGV → Schätz-Kriterien nicht prüfbar
-  const sus = o.fpe_ntm && ((o.pe && o.fpe_ntm / o.pe < .3) || (o.fpe5 && o.fpe_ntm / o.fpe5 < .35)), est = /nächstes Jahr|Gewinnschätzung|Forward-KGV|PEG/;
+  const sus = o.fpe_ntm && o.pe && o.fpe_ntm / o.pe < .3, est = /nächstes Jahr|Gewinnschätzung|Forward-KGV|PEG/;
   const R = VC_CRIT.filter(([, l]) => !skip.test(l)).map(([a, l, fn]) => ({ a, l, ok: sus && est.test(l) ? null : fn(o, f || {}) })), A = {};
   for (const x of R) { if (x.ok == null) continue; const s = A[x.a] || (A[x.a] = { y: 0, n: 0 }); s.n++; if (x.ok) s.y++; }
   // Score nur mit genug prüfbaren Kriterien je Bereich – sonst käme eine Aktie mit Datenlücken zu leicht auf 100
   const need = o.fin ? { f: 3, q: 2, b: 2 } : { f: 3, q: 4, b: 3 }, reit = vcReit(o), full = !reit && ["f", "q", "b"].every(a => A[a] && A[a].n >= need[a]);
   const raw = full ? Math.round(["f", "q", "b"].reduce((s, a) => s + A[a].y / A[a].n, 0) / 3 * 100) : null;
   // Teuer bewertet (weniger als die Hälfte der Bewertungskriterien erfüllt) → höchstens 54: eine teure Aktie ist nie „überzeugend“
-  const cap = raw != null && A.b.y / A.b.n < .5 && raw > 54;
-  const res = { sus, reit, cap, raw, R, A, t: cap ? 54 : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
+  const peak = !o.fin && o.om > 0 && o.om5 > 0 && ((VC_CYC.test(String(o.ind || "")) && o.om / o.om5 >= 1.25) || o.om / o.om5 >= 2);
+  const cap = raw != null && raw > 54 && (A.b.y / A.b.n < .5 || peak);
+  const res = { sus, reit, cap, peak, raw, R, A, t: cap ? 54 : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
   VC_SCW.set(o, res); return res;
 }
 // REITs (Immobilien-Trusts): KGV und freier Cashflow sagen dort wenig (Maßstab wäre FFO – nicht kostenlos verfügbar) → kein Score
@@ -5883,10 +5884,11 @@ function sheetHtml(t) {
   const devs = [["Forward-KGV", o.fpe_vs5], ["KGV", o.pe_vs5], ["Kurs/FCF", o.fin ? null : o.pfcf_vs5], ["PEG", o.peg_vs5]].filter(x => x[1] != null).map(([l, v]) => `${l} ${sgnPct(v, 0)}`).join(", ");
   const warn = [];
   if (br >= .5 && ((o.eps_g1 != null && o.eps_g1 < 0) || (o.eps_rev90 != null && o.eps_rev90 <= -.03))) warn.push("Günstig, aber die Gewinnerwartung sinkt – mögliche Value-Falle: Der Markt preist schwächere Zahlen ein.");
-  if (S.sus) warn.push("Die Analysten-Schätzungen wirken unplausibel (Forward-KGV unter 30 % des KGV oder unter 35 % des eigenen 5-Jahres-Schnitts – meist ein Einheiten- oder Datenfehler bei Yahoo). Forecast, Forward-KGV und PEG zählen deshalb nicht; bitte bei der Firma gegenprüfen.");
+  if (S.sus) warn.push("Die Analysten-Schätzungen wirken unplausibel (Forward-KGV unter 30 % des KGV – meist ein Einheiten- oder Datenfehler bei Yahoo). Forecast, Forward-KGV und PEG zählen deshalb nicht; bitte bei der Firma gegenprüfen.");
   if (S.reit) warn.push("REIT (Immobilien-Trust): KGV und freier Cashflow sind hier wenig aussagekräftig, üblich ist Kurs/FFO – dafür gibt es keine kostenlosen Daten. Deshalb kein Score.");
   else if (S.t == null) warn.push("Zu wenige prüfbare Kriterien für einen Score – es fehlen Daten (meist Vorjahre oder Analysten-Schätzungen).");
-  if (S.cap) warn.push(`Score auf 54 begrenzt: Nur ${B.y} von ${B.n} Bewertungskriterien erfüllt – ohne Bewertung wären es ${S.raw}. Eine teure Aktie gilt nie als „überzeugend“.`);
+  if (S.cap && S.peak) warn.push(`Score auf 54 begrenzt (sonst ${S.raw}): Die operative Marge liegt ${pct(o.om / o.om5 - 1, 0)} über dem 5-Jahres-Schnitt – bei einer zyklischen Firma oft der Gewinn-Hochpunkt. Ein niedriges KGV ist dann kein echter Rabatt.`);
+  else if (S.cap) warn.push(`Score auf 54 begrenzt: Nur ${B.y} von ${B.n} Bewertungskriterien erfüllt – ohne Bewertung wären es ${S.raw}. Eine teure Aktie gilt nie als „überzeugend“.`);
   if (vcCyc(o, DV) && o.om != null && o.om5 > 0 && o.om / o.om5 - 1 >= .25) warn.push(`Zykliker am möglichen Gewinn-Hoch: Die operative Marge liegt ${pct(o.om / o.om5 - 1, 0)} über dem 5-Jahres-Schnitt. Bei schwankenden Gewinnen ist das KGV oft genau am Hochpunkt am niedrigsten – danach sinken die Gewinne.`);
   else if (vcCyc(o, DV)) warn.push("Zyklische Firma: Gewinne schwanken mit der Konjunktur – ein niedriges KGV allein ist hier kein verlässliches Zeichen für „günstig“.");
   if (o.n_an != null && o.n_an < 3) warn.push("Weniger als 3 Analysten – die Forecast-Werte sind wenig belastbar.");
@@ -5906,10 +5908,10 @@ function sheetHtml(t) {
     ${warn.length ? `<div class="vc-warn">${warn.map(x => `<div><i class="vdot y"></i>${esc(x)}</div>`).join("")}</div>` : ""}
     <details class="vc-how"><summary>Alle Kriterien</summary>${["f", "q", "b"].map(a => `<div class="sv-sub">${VC_AREA[a]}</div>${sheetCrit(S, a)}`).join("")}</details>
     <details class="vc-how"><summary>So rechnet Kairo</summary><ul>
-      <li><b>Score:</b> Anteil der erfüllten festen Kriterien; Forecast, Qualität und Bewertung zählen je ein Drittel. Fehlt eine Zahl, ist das Kriterium nicht prüfbar und zählt nicht; einen Score gibt es nur mit mindestens 3 prüfbaren Kriterien im Forecast, 4 in der Qualität und 3 in der Bewertung. Ist weniger als die Hälfte der Bewertungskriterien erfüllt, ist der Score höchstens 54 – eine teure Aktie gilt nie als „überzeugend“. REITs bekommen keinen Score. Ab 75 „überzeugt“, ab 55 „gemischt“. Bei gleichem Score sortiert der Screener nach dem größten Abschlag zum 5-Jahres-Forward-KGV.</li>
+      <li><b>Score:</b> Anteil der erfüllten festen Kriterien; Forecast, Qualität und Bewertung zählen je ein Drittel. Fehlt eine Zahl, ist das Kriterium nicht prüfbar und zählt nicht; einen Score gibt es nur mit mindestens 3 prüfbaren Kriterien im Forecast, 4 in der Qualität und 3 in der Bewertung. Ist weniger als die Hälfte der Bewertungskriterien erfüllt – oder liegt die Marge einer zyklischen Firma mindestens 25 % (jeder Firma mindestens 100 %) über ihrem 5-Jahres-Schnitt –, ist der Score höchstens 54. REITs bekommen keinen Score. Ab 75 „überzeugt“, ab 55 „gemischt“. Bei gleichem Score sortiert der Screener nach dem größten Abschlag zum 5-Jahres-Forward-KGV.</li>
       <li><b>Bewertung:</b> „verhältnismäßig günstig“, wenn mindestens 3 von 4 Bewertungskriterien erfüllt sind – gemessen an der eigenen Vergangenheit der Aktie, nicht am Markt.</li>
       <li><b>5-Jahres-Schnitt:</b> Mittelwert der letzten 5 Geschäftsjahre (Marge, Cashflow, Net Cash, ROIC, Kurs/FCF, PEG) bzw. der letzten 60 Monate (KGV, Forward-KGV). Liegen nur 3–4 Jahre vor, steht „Ø 3 J.“ / „Ø 4 J.“.</li>
-      <li><b>KGV:</b> Kurs ÷ bereinigter Gewinn je Aktie der letzten 4 Quartale. <b>Forward-KGV:</b> Kurs ÷ erwarteter Gewinn der nächsten 12 Monate; der 5-Jahres-Schnitt wird mit den tatsächlich erzielten Gewinnen nachgebildet, weil historische Schätzungen nicht kostenlos zu haben sind.</li>
+      <li><b>KGV:</b> Kurs ÷ bereinigter Gewinn je Aktie der letzten 4 Quartale. <b>Forward-KGV:</b> Kurs ÷ erwarteter Gewinn der nächsten 12 Monate; der 5-Jahres-Schnitt wird mit dem Analysten-Konsens kurz vor jeder Quartalsmeldung nachgebildet (sonst mit dem tatsächlich erzielten Gewinn), weil historische Jahresschätzungen nicht kostenlos zu haben sind.</li>
       <li><b>Kurs/FCF:</b> Börsenwert ÷ freier Cashflow (operativer Cashflow − Investitionen); für die Vorjahre mit dem Kurs am Ende des Geschäftsjahres. <b>PEG:</b> Forward-KGV ÷ Gewinnwachstum pro Jahr (letztes bis nächstes Geschäftsjahr).</li>
       <li><b>Cash Conversion:</b> freier Cashflow ÷ Nettogewinn der letzten 12 Monate. Unter 80 % heißt: Ein Teil des Gewinns kommt nicht als Geld an (z. B. Forderungen, aktivierte Kosten). Firmen mit hohen Wachstumsinvestitionen liegen zeitweise darunter.</li>
       <li><b>Zykliker:</b> Branchen mit stark schwankenden Gewinnen (Halbleiter, Auto, Chemie, Rohstoffe, Energie …) oder ein Gewinneinbruch von mindestens 30 % in einem der letzten Jahre. Liegt die Marge zugleich mindestens 25 % über dem 5-Jahres-Schnitt, warnt Kairo vor einem möglichen Gewinn-Hoch.</li>
@@ -11514,8 +11516,13 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.299";
-const APP_NEWS = [["2027.01.299", "Rangliste nach Score", [
+const APP_VER = "2027.01.300";
+const APP_NEWS = [["2027.01.300", "Zahlen geprüft: 20 Aktien gegen StockAnalysis", [
+  ["Forward-KGV auf die nächsten 12 Monate", "Schon gemeldete Quartale zählen nicht mehr doppelt; der 5-Jahres-Schnitt nutzt die Analystenschätzung, die vor jeder Meldung galt."],
+  ["Net Cash vollständig", "Langfristige Wertpapiere, Finanzierungsleasing und alle Bilanzposten zum selben Stichtag – bei Google, Apple, Microsoft und Exxon jetzt auf den Cent wie bei StockAnalysis."],
+  ["Fehler behoben", "Eli Lilly und Caterpillar: Investitionen fehlten teilweise (freier Cashflow zu hoch). AMD: veraltete Abschreibungen (EV/EBITDA 92 statt 70). Exxon: nach Umbau zur Holding fehlten Umsatz und Gewinn. Coca-Cola: Wertpapiere fehlten im Net Cash."],
+  ["Zykliker am Gewinn-Hoch", "Liegt die Marge weit über dem 5-Jahres-Schnitt, ist der Score höchstens 54 – mit Hinweis im Steckbrief."]]],
+ ["2027.01.299", "Rangliste nach Score", [
   ["Die besten Aktien auf einen Blick", "Neue Vorlage „Rangliste nach Score“ im Screener: alle Aktien mit Score, die stärksten oben, mit Platznummer. Mit Region, Sektor oder Börsenwert kombinierbar."],
   ["Platz im Steckbrief", "Neben dem Score steht, auf welchem Platz die Aktie unter allen liegt – ein Tipp auf „Zur Rangliste aller Aktien“ öffnet die Liste."]]],
  ["2027.01.298", "Score schärfer: Bewertung entscheidet mit", [

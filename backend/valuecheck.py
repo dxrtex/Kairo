@@ -49,17 +49,23 @@ FLOW = {   # Zeitraum-Werte
     "tax": ("IncomeTaxExpenseBenefit",),
     "eps": ("EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"),
     "ocf": ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"),
-    "capex": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"),
+    "capex": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsToAcquireOtherPropertyPlantAndEquipment"),  # Other…: Eli Lilly
+    "capl": ("PaymentsToAcquireEquipmentOnLease",),   # an Kunden vermietete Maschinen – zählen zu den Investitionen (Caterpillar)
     "sbc": ("ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"),
     "da": ("DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAndAmortization",
            "DepreciationAmortizationAndOther"),
-    "dep": ("Depreciation",),
+    "dep": ("Depreciation", "OtherDepreciationAndAmortization"),   # AMD: Abschreibungen ohne immaterielle in „Other…“
     "amort": ("AmortizationOfIntangibleAssets",),
     "sh": ("WeightedAverageNumberOfDilutedSharesOutstanding",),
 }
 STOCK = {  # Stichtags-Werte (Bilanz)
     "cash": ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"),
-    "sti": ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+    "sti": ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "DebtSecuritiesCurrent"),  # DebtSecuritiesCurrent: Nvidia seit 2026
+    # langfristige Wertpapiere (Anleihen u. ä., keine Beteiligungen) – zählen wie bei S&P/StockAnalysis zu „Cash & Investments“
+    # (1.1.2027: bei Micron rund 52 Mrd., bei Apple rund 80 Mrd.)
+    "mst": ("MarketableSecurities",),            # Wertpapiere gesamt (nur wenn größer als kurz- + langfristig einzeln)
+    "osti": ("OtherShortTermInvestments",),
+    "lti": ("MarketableSecuritiesNoncurrent", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent", "HeldToMaturitySecuritiesNoncurrent", "DebtSecuritiesNoncurrent"),
     "ltd": ("LongTermDebtNoncurrent",),
     "ltdc": ("LongTermDebtCurrent",),
     "ltdcl": ("LongTermDebtAndCapitalLeaseObligations",),          # Schulden inkl. Finanzierungsleasing (dann nicht doppelt zählen)
@@ -174,9 +180,22 @@ def _at(st: dict, e: str):
     return st[near[0]][0] if near else None
 
 
-def _debt(S: dict, e: str | None):
+def _recent(st: dict, e: str, days: int = 400):
+    """Wert zum Stichtag e, sonst der jüngste Wert davor aus höchstens `days` Tagen (Leasing u. ä. stehen oft nur im
+    Jahresbericht). Ältere Werte zählen nicht – das wären Tags, die eine Firma nicht mehr verwendet."""
+    v = _at(st, e)
+    if v is not None:
+        return v
+    E = _d(e)
+    prev = sorted(k for k in st if 0 <= (E - _d(k)).days <= days)
+    return st[prev[-1]][0] if prev else None
+
+
+def _debt(S: dict, e: str | None, recent: bool = False):
     """Finanzschulden inkl. Leasing am Stichtag (Definition wie bei StockAnalysis/S&P: Anleihen, Kredite, Leasing)."""
     g = (lambda k: _at(S[k], e) if k in S else None) if e else (lambda k: latest_stock(S[k])[0] if k in S else None)
+    if e and recent:
+        g = lambda k: _recent(S[k], e) if k in S else None
     lt, ltc, lta, lcl, lclc = g("ltd"), g("ltdc"), g("ltd_all"), g("ltdcl"), g("ltdclc")
     if lcl is not None or lclc is not None:          # Finanzierungsleasing steckt schon in diesen Werten
         core, fin = (lcl or 0) + (lclc or 0), 0
@@ -198,19 +217,43 @@ def sec_part(facts: dict) -> dict | None:
         return None
     out: dict = {"src": "SEC"}
     T = {}
-    for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da", "dep", "amort"):
-        v, e = ttm(F[k])
-        if v is not None:
-            T[k] = v
-            if k == "rev":
-                out["ttm_end"] = e
+    # Stichtag = jüngster Stand von Umsatz, Gewinn oder operativem Cashflow (Umsatz-Tags werden teils aufgegeben – Exxon)
+    rev_end = max((e for e in (ttm(F[k])[1] for k in ("rev", "ni", "ocf")) if e), default=None)
+    for k in ("rev", "oi", "ni", "pretax", "tax", "ocf", "capex", "capl", "sbc", "da", "dep", "amort"):
+        # Tags einzeln prüfen und nur aktuelle Werte nehmen: Ein Tag, den die Firma vor Jahren aufgegeben hat, lieferte sonst
+        # einen uralten Wert (1.1.2027: AMD-Abschreibungen 0,26 Mrd. von 2020 statt 3,1 Mrd. → EV/EBITDA 92 statt 69).
+        for fl in (F[k],) + tuple(flows(facts, (tag,), cur) for tag in FLOW[k]):
+            v, e = ttm(fl)
+            if v is not None and (not rev_end or abs((_d(rev_end) - _d(e)).days) <= 100):
+                T[k] = v
+                if k == "rev":
+                    out["ttm_end"] = e
+                break
     if T.get("da") is None and T.get("dep") is not None:        # Abschreibungen getrennt gemeldet (Sachanlagen + immaterielle)
         T["da"] = T["dep"] + (T.get("amort") or 0)
+    if T.get("rev") is None and T.get("ni") is None:
+        return None     # keine Jahreszahlen (z. B. neue Holding-Gesellschaft wie Exxon 2026) → Yahoo-Berichte nehmen
+    if T.get("capex") is not None and T.get("capl"):
+        T["capex"] += T.pop("capl")
     out["ttm"] = T
     out["fcur"] = cur
     cash, ce = latest_stock(S["cash"])
-    sti = latest_stock(S["sti"])[0]
-    out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, None), "eq": latest_stock(S["eq"])[0], "end": ce}
+    # alle Bilanzposten zum selben Stichtag wie die Barmittel – sonst mischen sich alte Werte von Tags ein, die eine Firma
+    # nicht mehr verwendet (1.1.2027: Alphabet meldete Schulden unter neuem Tag, der alte Stand von 2025 blieb hängen)
+    # je Tag einzeln und den größten Wert nehmen: manche Firmen melden „ShortTermInvestments“ = 0 und die Wertpapiere unter
+    # einem anderen Tag (1.1.2027: Nvidia – 47 Mrd. fehlten, Net Cash −9,6 statt +38 Mrd.)
+    def _best(key):
+        vals = [_recent(stocks(facts, (t,), cur), ce, 100) for t in STOCK[key]] if ce else []
+        vals = [v for v in vals if v is not None]
+        return max(vals) if vals else None
+    sti, lti = _best("sti"), _best("lti")
+    sti = (sti or 0) + (lti or 0) if sti is not None or lti is not None else None
+    # Manche melden Wertpapiere nur als Gesamtposten (kurz- + langfristig) plus „sonstige kurzfristige Anlagen“
+    # (1.1.2027: Coca-Cola 2,9 + 0,2 Mrd. fehlten – Net Cash −30,1 statt −25,9 Mrd.)
+    alt = [v for v in (_best("mst"), _best("osti")) if v is not None]
+    if alt and sum(alt) > (sti or 0):
+        sti = sum(alt)
+    out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, ce, recent=True) if ce else None, "eq": _recent(S["eq"], ce, 100) if ce else None, "end": ce}
     years = sorted(fiscal_years(F["rev"]) or fiscal_years(F["ni"]))[-11:]
     H: dict = {"y": [e[:10] for e in years]}
     for k in ("rev", "gp", "cogs", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da", "eps", "sh"):
@@ -218,6 +261,7 @@ def sec_part(facts: dict) -> dict | None:
         H[k] = [next((v for ee, v in fy.items() if abs((_d(ee) - _d(e)).days) <= 10), None) for e in years]
     for k in ("cash", "sti", "eq"):
         H[k] = [_at(S[k], e) for e in years]
+    H["sti"] = [(a or 0) + (b or 0) if a is not None or b is not None else None for a, b in zip(H["sti"], [_at(S["lti"], e) for e in years])]
     H["debt"] = [_debt(S, e) for e in years]
     H["gp"] = [g if g is not None else (r - c if r is not None and c is not None else None) for g, r, c in zip(H["gp"], H["rev"], H["cogs"])]
     del H["cogs"]
@@ -326,6 +370,31 @@ def pe_history(pxm: dict | None, ser: list, years: int) -> dict | None:
     return {"avg": round(statistics.fmean(vals), 2), "med": round(statistics.median(vals), 2), "n": len(vals), "ser": line}
 
 
+def q_complete(q: list | None, ttm_end: str | None) -> bool:
+    """Enthält die Quartalsliste schon den Bericht zum jüngsten Quartal laut SEC? (Meldung liegt nach dem Quartalsende.)"""
+    if not ttm_end:
+        return True
+    return bool(q) and _d(q[-1][0]) > _d(ttm_end)
+
+
+def ntm_eps(est: dict, q: list, now: float | None = None) -> float | None:
+    """Gewinn je Aktie der nächsten 12 Monate = noch offene Quartale des laufenden Geschäftsjahres (Jahresschätzung minus
+    schon gemeldete Quartale) + anteilig das nächste Geschäftsjahr. Genauer als die reine Zeitgewichtung, weil schon
+    gemeldete Quartale nicht doppelt zählen (1.1.2027, Abgleich mit StockAnalysis bei Microsoft/Nvidia)."""
+    e0, e1, lfy = est.get("eps0"), est.get("eps1"), est.get("lfy")
+    if e0 is None or e1 is None or not lfy:
+        return None
+    start = date.fromtimestamp(lfy)
+    rep_ = [a for d, a in q if (_d(d) - start).days > 85 and (now is None or _d(d) <= date.fromtimestamp(now))]
+    k = len(rep_)
+    if not 0 <= k <= 3:
+        return None
+    rest = e0 - sum(rep_)
+    if k and rest <= 0:
+        return None
+    return rest + e1 * k / 4
+
+
 def fy_adj_eps(q: list, ends: list) -> list:
     """Bereinigter Gewinn je Aktie je Geschäftsjahr = Summe der 4 Quartalsmeldungen, die zu diesem Jahr gehören
     (gemeldet zwischen 272 Tagen vor und 100 Tagen nach dem Jahresende; Banken melden das 1. Quartal schon Mitte April). Gleiche Basis wie die Analysten-Schätzungen."""
@@ -373,6 +442,11 @@ def five_year(out: dict, src: dict, yh: dict, fx: float) -> dict:
     # KGV (letzte 12 Monate, bereinigt) gegen Monats-Schnitt der letzten 5 Jahre
     t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
     r["pe"] = round(px / t4, 2) if px and t4 and t4 > 0 and px / t4 < 500 else None
+    if not q_complete(q, out.get("ttm_end")):
+        # Yahoo liefert das jüngste Quartal manchmal (noch) nicht – dann Börsenwert ÷ Gewinn der letzten 12 Monate laut Bericht
+        # (1.1.2027: Meta-KGV sprang je nach Abruf zwischen 24,0 und 26,8)
+        ni = out.get("ni_ttm")
+        r["pe"] = _ratio(out.get("mc") or yh.get("mc"), ni, fx) if ni and ni > 0 else None
     h = pe_history(pxm, ttm_eps_series(q), 5) if len(q) >= 8 else None
     if h:
         r["pe5"], r["pe_vs5"] = h["avg"], _vs(r["pe"], h["avg"])
@@ -453,9 +527,12 @@ def derive(sec: dict | None, yh: dict) -> dict:
     fpe = yh.get("fpe")
     out["fpe"] = round(fpe, 2) if fpe and 0 < fpe < 500 else None
     # eigenes Forward-KGV auf die nächsten 12 Monate (gleiche Basis wie die Nachbildung des 5-/10-Jahres-Schnitts)
+    e4 = ntm_eps(est, yh.get("q") or []) if q_complete(yh.get("q"), out.get("ttm_end")) else None
+    if e4 is not None:
+        est["eps_next4"] = e4
     px, e4n = yh.get("px"), est.get("eps_next4")
     out["fpe_ntm"] = round(px / e4n, 2) if px and e4n and e4n > 0 and px / e4n < 500 else None
-    q, e4 = yh.get("q") or [], est.get("eps_next4")
+    q, e4 = yh.get("qe") or yh.get("q") or [], est.get("eps_next4")
     for yrs in (5, 10):
         h = fwd_pe_history(yh.get("pxm"), q, e4, yrs)
         if h:
@@ -463,7 +540,8 @@ def derive(sec: dict | None, yh: dict) -> dict:
             out["fpe_ser"] = h["ser"]                 # Verlauf für den Chart (wie TIKR/Koyfin): 10 Jahre, sonst 5
     if out["fpe_ntm"] and out.get("fpe5"):
         out["fpe_vs5"] = round(out["fpe_ntm"] / out["fpe5"] - 1, 4)
-    fcf = T["ocf"] - (T.get("capex") or 0) if T.get("ocf") is not None else None
+    # ohne gemeldete Investitionen kein freier Cashflow (sonst würde der operative Cashflow als FCF gelten – Eli Lilly 1.1.2027)
+    fcf = T["ocf"] - T["capex"] if T.get("ocf") is not None and T.get("capex") is not None else None
     fcf_s = fcf - (T.get("sbc") or 0) if fcf is not None else None
     out["fcf"], out["fcf_sbc"] = _r(fcf), _r(fcf_s)
     out["sbc_share"] = round(T["sbc"] / fcf, 4) if T.get("sbc") is not None and fcf and fcf > 0 else None
@@ -608,6 +686,7 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         if nfy and est.get("eps0") is not None and est.get("eps1") is not None:
             f = min(max((nfy - time.time()) / (365.25 * 86400), 0.0), 1.0)
             est["eps_next4"] = f * est["eps0"] + (1 - f) * est["eps1"]
+        est["lfy"] = _num(info.get("lastFiscalYearEnd"))
     except Exception:
         pass
     try:
@@ -628,8 +707,10 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         pass
     try:
         ed = tk.get_earnings_dates(limit=60)
-        q = [[str(ix)[:10], _num(r.get("Reported EPS"))] for ix, r in ed.iterrows()] if ed is not None else []
-        yh["q"] = sorted([x for x in q if x[1] is not None])
+        rows = [(str(ix)[:10], _num(r.get("Reported EPS")), _num(r.get("EPS Estimate"))) for ix, r in ed.iterrows()] if ed is not None else []
+        yh["q"] = sorted([[d, a] for d, a, _ in rows if a is not None])
+        # Konsens kurz vor jeder Meldung (für die Nachbildung des historischen Forward-KGV näher an der damaligen Erwartung)
+        yh["qe"] = sorted([[d, e if e is not None else a] for d, a, e in rows if a is not None])
     except Exception:
         yh["q"] = []
     try:
