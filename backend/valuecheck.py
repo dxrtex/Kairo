@@ -326,6 +326,24 @@ def pe_history(pxm: dict | None, ser: list, years: int) -> dict | None:
     return {"avg": round(statistics.fmean(vals), 2), "med": round(statistics.median(vals), 2), "n": len(vals), "ser": line}
 
 
+def ntm_eps(est: dict, q: list, now: float | None = None) -> float | None:
+    """Gewinn je Aktie der nächsten 12 Monate = noch offene Quartale des laufenden Geschäftsjahres (Jahresschätzung minus
+    schon gemeldete Quartale) + anteilig das nächste Geschäftsjahr. Genauer als die reine Zeitgewichtung, weil schon
+    gemeldete Quartale nicht doppelt zählen (1.1.2027, Abgleich mit StockAnalysis bei Microsoft/Nvidia)."""
+    e0, e1, lfy = est.get("eps0"), est.get("eps1"), est.get("lfy")
+    if e0 is None or e1 is None or not lfy:
+        return None
+    start = date.fromtimestamp(lfy)
+    rep_ = [a for d, a in q if (_d(d) - start).days > 85 and (now is None or _d(d) <= date.fromtimestamp(now))]
+    k = len(rep_)
+    if not 0 <= k <= 3:
+        return None
+    rest = e0 - sum(rep_)
+    if k and rest <= 0:
+        return None
+    return rest + e1 * k / 4
+
+
 def fy_adj_eps(q: list, ends: list) -> list:
     """Bereinigter Gewinn je Aktie je Geschäftsjahr = Summe der 4 Quartalsmeldungen, die zu diesem Jahr gehören
     (gemeldet zwischen 272 Tagen vor und 100 Tagen nach dem Jahresende; Banken melden das 1. Quartal schon Mitte April). Gleiche Basis wie die Analysten-Schätzungen."""
@@ -453,9 +471,12 @@ def derive(sec: dict | None, yh: dict) -> dict:
     fpe = yh.get("fpe")
     out["fpe"] = round(fpe, 2) if fpe and 0 < fpe < 500 else None
     # eigenes Forward-KGV auf die nächsten 12 Monate (gleiche Basis wie die Nachbildung des 5-/10-Jahres-Schnitts)
+    e4 = ntm_eps(est, yh.get("q") or [])
+    if e4 is not None:
+        est["eps_next4"] = e4
     px, e4n = yh.get("px"), est.get("eps_next4")
     out["fpe_ntm"] = round(px / e4n, 2) if px and e4n and e4n > 0 and px / e4n < 500 else None
-    q, e4 = yh.get("q") or [], est.get("eps_next4")
+    q, e4 = yh.get("qe") or yh.get("q") or [], est.get("eps_next4")
     for yrs in (5, 10):
         h = fwd_pe_history(yh.get("pxm"), q, e4, yrs)
         if h:
@@ -608,6 +629,7 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         if nfy and est.get("eps0") is not None and est.get("eps1") is not None:
             f = min(max((nfy - time.time()) / (365.25 * 86400), 0.0), 1.0)
             est["eps_next4"] = f * est["eps0"] + (1 - f) * est["eps1"]
+        est["lfy"] = _num(info.get("lastFiscalYearEnd"))
     except Exception:
         pass
     try:
@@ -628,8 +650,10 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         pass
     try:
         ed = tk.get_earnings_dates(limit=60)
-        q = [[str(ix)[:10], _num(r.get("Reported EPS"))] for ix, r in ed.iterrows()] if ed is not None else []
-        yh["q"] = sorted([x for x in q if x[1] is not None])
+        rows = [(str(ix)[:10], _num(r.get("Reported EPS")), _num(r.get("EPS Estimate"))) for ix, r in ed.iterrows()] if ed is not None else []
+        yh["q"] = sorted([[d, a] for d, a, _ in rows if a is not None])
+        # Konsens kurz vor jeder Meldung (für die Nachbildung des historischen Forward-KGV näher an der damaligen Erwartung)
+        yh["qe"] = sorted([[d, e if e is not None else a] for d, a, e in rows if a is not None])
     except Exception:
         yh["q"] = []
     try:

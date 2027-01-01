@@ -174,3 +174,12 @@ def test_leasing_nicht_doppelt_wenn_schon_in_den_schulden():
     f = facts(LongTermDebtAndCapitalLeaseObligations=[fact(None, "2026-09-30", 100.0)], FinanceLeaseLiabilityNoncurrent=[fact(None, "2026-09-30", 30.0)])
     S = {k: V.stocks(f, t) for k, t in V.STOCK.items()}
     assert V._debt(S, None) == 100.0
+
+
+def test_gewinn_naechste_12_monate_ohne_gemeldete_quartale():
+    from datetime import datetime
+    lfy = datetime(2026, 6, 30).timestamp()
+    q = [["2026-07-28", 3.5], ["2026-10-28", 4.0]]            # Q4 des Vorjahres (zählt nicht) und Q1 des laufenden Jahres
+    e = V.ntm_eps({"eps0": 20.0, "eps1": 24.0, "lfy": lfy}, q, datetime(2027, 1, 1).timestamp())
+    assert e == (20.0 - 4.0) + 24.0 / 4                      # 3 offene Quartale + 1 Quartal des nächsten Jahres
+    assert V.ntm_eps({"eps0": 20.0, "eps1": 24.0}, q) is None
