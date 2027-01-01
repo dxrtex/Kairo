@@ -2295,7 +2295,7 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 .sv-ub i { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; } .sv-ub em { display: block; height: 100%; background: var(--text); border-radius: 999px; }
 .sv-fz { margin: 14px 0 2px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); font-size: 14px; line-height: 1.45; } .sv-fz b { font-weight: 700; }
 .sv-calc { font-size: 12px; color: var(--muted); margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
-.sv-sc { font-variant-numeric: tabular-nums; } .sv-sc.up { color: var(--up); } .sv-sc.down { color: var(--down); }
+.sv-sc { font-variant-numeric: tabular-nums; } .scr-rk { width: 1%; color: var(--muted); } .scr-rk b { color: var(--text); font-weight: 700; } .sv-sc.up { color: var(--up); } .sv-sc.down { color: var(--down); }
 @media (max-width: 640px) { .sv-fcs { grid-template-columns: 1fr 1fr; } .sv-fc { grid-template-columns: 1fr; padding: 11px 12px; } .sv-fc > b { font-size: 17px; white-space: nowrap; } .sv-fc > em { justify-self: start; } .sv-r { grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, 1fr); } .sv-r > .sv-d { grid-column: 2 / -1; padding-top: 0; margin-top: -4px; } .sv-rh > .sv-d { display: none; } .sv-u { gap: 14px; } .sv-us { width: 78px; height: 78px; } .sv-us b { font-size: 26px; } }
 @media (max-width: 640px) { .ss-px > b { font-size: 28px; } .ss-id h2 { font-size: 19px; } .ss-act .btn { display: none; } .ss-k { flex-basis: 40%; } }
 .strat-off .tab[data-sec="entry"], .strat-off .tab[data-sec="strat"], .strat-off .tab[data-sec="game"] { display: none !important; }
@@ -5779,6 +5779,13 @@ const vcReit = o => /REIT/i.test(String(o.ind || "")) || (o.sec === "Real Estate
 const VC_CYC = /Semiconductor|Auto|Chemical|Steel|Metal|Mining|Copper|Aluminum|Gold|Silver|Oil|Gas|Coal|Energy|Airline|Marine Shipping|Building Materials|Homebuild|Paper|Lumber|Agricultural|Farm|Trucking|Railroad|Industrial Machinery|Specialty Industrial/i;
 function vcCyc(o, DV) { const e = ((DV.fy || {}).eps || []).filter(x => x != null), drop = e.some((x, i) => i && e[i - 1] > 0 && x / e[i - 1] - 1 <= -.3);
   return VC_CYC.test(String(o.ind || "")) || drop; }
+// Rangliste (Wunsch Jonny 1.1.2027): alle Aktien mit Score, beste zuerst; bei gleichem Score der größere Abschlag zum 5-J.-Forward-KGV
+let VC_RANK = null;
+function vcRank(t) { const v = getJson("vc.json"); if (!v || !v.by) return null;
+  if (!VC_RANK || VC_RANK.src !== v) { const L = [];
+    for (const [k, o] of Object.entries(v.by)) { const S = vcScore(o, fundOf(k)); if (S && S.t != null) L.push([k, S.t + Math.max(-.9, Math.min(.9, -(o.fpe_vs5 || 0))) * .1]); }
+    L.sort((a, b) => b[1] - a[1]); VC_RANK = { src: v, n: L.length, at: new Map(L.map(([k], i) => [k, i + 1])) }; }
+  const i = VC_RANK.at.get(t) || VC_RANK.at.get(tkClean(t)); return i ? { i, n: VC_RANK.n } : null; }
 const vcScoreOf = t => { const o = vcOf(t); return o ? vcScore(o, fundOf(t)) : null; };
 const vcGrade = s => s == null ? ["Kein Score", ""] : s >= 75 ? ["Überzeugt", "up"] : s >= 55 ? ["Gemischt", ""] : ["Überzeugt nicht", "down"];
 // Abweichung vom 5-Jahres-Schnitt: grün, wenn sie in die gute Richtung geht (Bewertung: darunter = günstiger; Qualität: darüber = besser)
@@ -5830,7 +5837,7 @@ function sheetHtml(t) {
     <div class="ss-h">${cfAv(t)}<div class="ss-id"><h2>${esc(r.n || t)}</h2><div class="sc-tags"><span class="sc-tk">${esc(tkClean(t))}</span>${r.x ? `<span>${esc(r.x)}</span>` : ""}${f.sec || r.sec ? `<span>${esc(f.sec || r.sec)}</span>` : ""}${f.ind ? `<span>${esc(f.ind)}</span>` : ""}</div></div>
       <span class="ss-act">${favBtn(t)}<button class="btn ghost sm" data-ctchart data-${byTicker(t) ? "chartgo" : "ctgo"}="${esc(t)}">Chart &amp; Details</button><button class="ss-x" data-ssclose aria-label="Steckbrief schließen">×</button></span></div>
     <div class="ss-px"><b data-lq="${esc(t)}">${c != null ? fmt(c) : "–"}</b><small>${esc(cur)}</small>${d1 != null ? `<span class="${d1 >= 0 ? "up" : "down"}">${sgnPct(d1, 2)} heute</span>` : ""}
-      ${S && S.t != null ? `<button class="sv-badge ${gc}" data-ssgo="u" title="Score aus festen Kriterien – Bereich 4"><b>${S.t}</b><small>Score · ${gl}</small></button>` : ""}</div>
+      ${S && S.t != null ? `<button class="sv-badge ${gc}" data-ssgo="u" title="Score aus festen Kriterien – Bereich 4"><b>${S.t}</b><small>Score · ${gl}</small>${(rk => rk ? `<small>Platz ${fmt(rk.i, 0)} von ${fmt(rk.n, 0)}</small>` : "")(vcRank(t))}</button>` : ""}</div>
     <div class="ss-pf">${pf("1 W.", r.d5)}${pf("1 M.", r.m1)}${pf("3 M.", r.m3)}${pf("YTD", r.ytd)}${pf("52 W.", f.w52)}</div>
     ${sheetChart(t)}
     <div class="ss-ks">${k("Börsenwert", r.mc || f.mc ? fmtCap(r.mc || f.mc).replace(" $", "") + " $" : null)}${k("Dividende", dy ? pct(dy, 2) : dy === 0 || f.dr === 0 ? "keine" : null)}
@@ -5894,7 +5901,7 @@ function sheetHtml(t) {
   const fazit = head && S.t != null ? `<div class="sv-fz"><b>${esc(head)}:</b> ${esc(facts.join(", "))}.</div>` : "";
   const calc = S.t != null ? `<div class="sv-calc">${["f", "q", "b"].map(a => `${VC_AREA[a]} ${S.A[a].y}/${S.A[a].n}`).join(" · ")} → (${["f", "q", "b"].map(a => pct(S.A[a].y / S.A[a].n, 0)).join(" + ")}) ÷ 3 = ${S.raw}${S.cap ? " → begrenzt auf 54" : ""}</div>` : "";
   const bar = a => { const s = S.A[a]; return `<div class="sv-ub"><span>${VC_AREA[a]}</span><i><em style="width:${s && s.n ? (s.y / s.n * 100).toFixed(0) : 0}%"></em></i><b>${s && s.n ? `${s.y} / ${s.n}` : "–"}</b></div>`; };
-  const b4 = `<div class="sv-u"><div class="sv-us ${gc}"><b>${S.t ?? "–"}</b><small>von 100</small></div><div class="sv-ut"><b class="${gc}">${gl}</b><span>${S.y} von ${S.n} prüfbaren Kriterien erfüllt</span>${val ? `<span>Bewertung: <b class="${val[1]}">${val[0]}</b>${devs ? ` – gegenüber dem eigenen 5-Jahres-Schnitt ${devs}` : ""}</span>` : ""}</div></div>
+  const b4 = `<div class="sv-u"><div class="sv-us ${gc}"><b>${S.t ?? "–"}</b><small>von 100</small></div><div class="sv-ut"><b class="${gc}">${gl}</b><span>${S.y} von ${S.n} prüfbaren Kriterien erfüllt${(rk => rk ? ` · Platz ${fmt(rk.i, 0)} von ${fmt(rk.n, 0)} in der Rangliste` : "")(vcRank(t))}</span>${val ? `<span>Bewertung: <b class="${val[1]}">${val[0]}</b>${devs ? ` – gegenüber dem eigenen 5-Jahres-Schnitt ${devs}` : ""}</span>` : ""}</div></div>
     ${fazit}<div class="sv-ubs">${bar("f")}${bar("q")}${bar("b")}</div>${calc}
     ${warn.length ? `<div class="vc-warn">${warn.map(x => `<div><i class="vdot y"></i>${esc(x)}</div>`).join("")}</div>` : ""}
     <details class="vc-how"><summary>Alle Kriterien</summary>${["f", "q", "b"].map(a => `<div class="sv-sub">${VC_AREA[a]}</div>${sheetCrit(S, a)}`).join("")}</details>
@@ -5909,7 +5916,7 @@ function sheetHtml(t) {
       <li><b>Net Cash:</b> Barmittel + kurzfristige Anlagen − Finanzschulden inkl. Leasing. <b>ROIC:</b> operatives Ergebnis nach Steuern ÷ (Finanzschulden + Eigenkapital − Barmittel).</li>
       <li>Der Score ordnet Aktien nach heutigen Zahlen. Ob ein höherer Score später mehr Rendite bringt, ist nicht getestet – er ist eine Auswahlhilfe, kein Kaufsignal.</li></ul></details>
     <div class="vc-src">Quellen: ${o.src === "SEC" ? `Pflichtberichte der SEC, letzte 12 Monate bis ${dateDE(o.ttm_end)}` : o.src === "Yahoo" ? `Geschäftsberichte über Yahoo Finance, bis ${dateDE(o.ttm_end)}` : "keine Berichtszahlen"} · Analysten-Konsens und Kurse von Yahoo Finance · Stand ${(getJson("vc.json") || {}).generated ? dateDE(getJson("vc.json").generated) : "–"}</div>
-    <button class="btn ghost sm" data-ssscr style="margin-top:10px">Im Screener nach Score sortieren</button>`;
+    <button class="btn ghost sm" data-ssscr style="margin-top:10px">Zur Rangliste aller Aktien</button>`;
   return `<div class="ss" data-ss="${esc(t)}">${top}
     ${sheetSec("f", 1, "Forecast", "Was erwarten die Analysten?", b1, S.A.f)}
     ${sheetSec("q", 2, "Qualität", "Verdient die Firma gut – und wird es besser?", b2, S.A.q)}
@@ -5933,7 +5940,7 @@ document.addEventListener("click", e => {
   const o = e.target.closest("[data-ssopen]"); if (o) { e.preventDefault(); sheetOpen(o.dataset.ssopen); return; }
   if (e.target.closest("[data-ssclose]")) { state.ssT = ""; save(); render(); return; }
   const g = e.target.closest("[data-ssgo]"); if (g) { const x = $("ss-" + g.dataset.ssgo); if (x) x.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-  if (e.target.closest("[data-ssscr]")) { state.ssT = ""; state.scs = { k: "v_sc", asc: false }; if (!(state.scCols || []).includes("v_sc")) state.scCols = SCR_VIEWS.find(v => v[0] === "qv")[2].slice(); save(); render(); scrollTo({ top: 0 }); return; }
+  if (e.target.closest("[data-ssscr]")) { state.ssT = ""; state.scrOn = true; scrPreset("rank"); scrollTo({ top: 0 }); return; }
   const r = e.target.closest("[data-ssr]"); if (r) { state.ssR = r.dataset.ssr; save(); const b = document.querySelector(".ss-chart"), t = state.ssT; if (b && t) b.outerHTML = sheetChart(t); }
 });
 function searchHtml() {
@@ -5955,7 +5962,7 @@ function searchHtml() {
 }
 
 // ---------- Screener über alle Aktien (Runde 13.11., wie Finviz): frei filtern und sortieren – unabhängig von der Kairo-Regel ----------
-const SCR_PRE = [["", "Alle"], ["qv", "Score ab 60"], ["hi52", "Nahe 52-W-Hoch"], ["os", "Überverkauft (RSI < 30)"], ...(STRAT_OFF ? [] : [["mom", "Starkes Momentum"]]), ["pull", "Rücksetzer im Aufwärtstrend"], ["earn", "Zahlen in 14 Tagen"], ["ins", "Insider kaufen"], ...(STRAT_OFF ? [] : [["k9", SWING_OFF ? "Strategie ab 6/8" : "Kairo ab 9/11"]]), ["qual", "Qualität günstig"], ["divs", "Dividenden-Stars"], ["grow", "Starkes Wachstum"]];
+const SCR_PRE = [["", "Alle"], ["rank", "Rangliste nach Score"], ["qv", "Score ab 60"], ["hi52", "Nahe 52-W-Hoch"], ["os", "Überverkauft (RSI < 30)"], ...(STRAT_OFF ? [] : [["mom", "Starkes Momentum"]]), ["pull", "Rücksetzer im Aufwärtstrend"], ["earn", "Zahlen in 14 Tagen"], ["ins", "Insider kaufen"], ...(STRAT_OFF ? [] : [["k9", SWING_OFF ? "Strategie ab 6/8" : "Kairo ab 9/11"]]), ["qual", "Qualität günstig"], ["divs", "Dividenden-Stars"], ["grow", "Starkes Wachstum"]];
 const SCR_DEF = ["n", "c", "d1", "m1", "ytd", "hi", "mc", "pe"];   // 24.11.2026: klassische Übersicht wie Profi-Screener   // Standard-Spalten (Übersicht); weitere über „Spalten“
 const SCR_COLS = [["n", "Aktie"], ["c", "Kurs"], ["d1", "1T"], ["d5", "1W"], ["m1", "1M"], ["m3", "3M"], ["ytd", "YTD"], ["hi", "vom Hoch"], ["rsi", "RSI"], ["tr", "Trend"], ["mc", "Börsenwert"], ["pe", "KGV"], ["dy", "Div."], ["sf", "Flocke"], ["spf", "Short %"], ["hpi", "Institut. %"], ["fu", "Fonds"], ["sec", "Sektor"], ["m", "Kairo"],
   ["fpe", "KGV erw."], ["ps", "KUV"], ["pb", "KBV"], ["ev", "EV/EBITDA"], ["rg", "Umsatz +"], ["eg", "Gewinn +"], ["gm", "Bruttomarge"], ["om", "Op. Marge"], ["pm", "Nettomarge"],
@@ -6040,10 +6047,10 @@ function scrRows(F0) {
 function scrPreset(k) { const b = { reg: (state.scf || {}).reg || "" };
   state.scf = k === "hi52" ? { ...b, hi: "near", tr: "up" } : k === "os" ? { ...b, rsi: "lo" } : k === "mom" ? { ...b, pf: ".2", pfk: "m3", tr: "up" } : k === "pull" ? { ...b, tr: "up", hi: "pull" }
     : k === "earn" ? { ...b, earn: 1 } : k === "ins" ? { ...b, ins: 1 } : k === "k9" ? { ...b, met: String(KM_NEAR) }
-    : k === "qv" ? { ...b, mm_v_sc: "60|" }   // 31.12.2026: Score aus den festen Kriterien des Steckbriefs (Bereich 4)
+    : k === "qv" ? { ...b, mm_v_sc: "60|" } : k === "rank" ? { ...b, mm_v_sc: "0|" }   // 31.12.2026: Score aus den festen Kriterien des Steckbriefs (Bereich 4)
     : k === "qual" ? { ...b, fsf: "20", pe: "lo" } : k === "divs" ? { ...b, dy: ".03", fde: "100" } : k === "grow" ? { ...b, frg: ".2", fpm: "0" } : b;
-  if (["qual", "divs", "grow", "qv"].includes(k)) state.scs = k === "divs" ? { k: "dy", asc: false } : k === "qv" ? { k: "v_sc", asc: false } : { k: "sf", asc: false };
-  if (k === "qv") state.scCols = SCR_VIEWS.find(v => v[0] === "qv")[2].slice(); state.scfPre = k; scrMore = 0; save(); render(); }
+  if (["qual", "divs", "grow", "qv", "rank"].includes(k)) state.scs = k === "divs" ? { k: "dy", asc: false } : k === "qv" || k === "rank" ? { k: "v_sc", asc: false } : { k: "sf", asc: false };
+  if (k === "qv" || k === "rank") state.scCols = SCR_VIEWS.find(v => v[0] === "qv")[2].slice(); state.scfPre = k; scrMore = 0; save(); render(); }
 function screenerHtml() {
   if (!searchIdx) { loadSearch(); return `<div class="note" style="margin:14px 2px">Aktienliste lädt …</div>`; }
   const fd = getJson("fund.json"), F = state.scf || {}, S = state.scs || { k: "mc", asc: false }, secs = [...new Set(searchIdx.map(r => r.sec).filter(Boolean))].sort();
@@ -6057,7 +6064,7 @@ function screenerHtml() {
   const R_REG = [["", "alle"], ["us", "USA"], ["europe", "Europa"], ["asia", "Asien"]], R_CAP = [["", "alle"], ["2e9", "ab 2 Mrd. $"], ["1e10", "ab 10 Mrd. $"], ["5e10", "ab 50 Mrd. $"], ["2e11", "ab 200 Mrd. $"]],
     R_TR = [["", "egal"], ["up", "über EMA 200"], ["down", "unter EMA 200"]], R_PE = [["", "egal"], ["lo", "unter 15"], ["mid", "15–25"], ["hi", "über 25"], ["neg", "Verlust"]], R_DY = [["", "egal"], [".001", "mit Dividende"], [".02", "ab 2 %"], [".04", "ab 4 %"]];
   const pc = v => v == null ? `<span class="muted">–</span>` : `<span class="${v >= 0 ? "up" : "down"}">${sgnPct(v, Math.abs(v) < .1 ? 1 : 0)}</span>`;
-  const shown = list.slice(0, 120 + scrMore), inRes = new Set(data.results.map(r => r.ticker));
+  const shown = list.slice(0, 120 + scrMore), RK = S.k === "v_sc" && !S.asc, inRes = new Set(data.results.map(r => r.ticker));
   const cell = (r, k) => k === "n" ? `<a href="#" class="nm nm-l" data-${STRAT_OFF ? "ssopen" : inRes.has(r.t) ? "card" : r.detail ? "open" : "ctgo"}="${esc(r.t)}">${cfAv(r.t)}<span>${esc(shortNm(r.n || r.t))}<small>${esc(tkClean(r.t))}</small></span></a>`
     : k === "c" ? `${fmt(r.c)} <small class="muted">${esc(r.cur || "")}</small>` : ["d1", "d5", "m1", "m3", "ytd", "hi"].includes(k) ? pc(scrVal(r, k))
     : k === "rsi" ? (r.rsi == null ? "–" : `<span class="${r.rsi < 30 ? "up" : r.rsi > 70 ? "down" : ""}">${fmt(r.rsi, 0)}</span>`)
@@ -6116,8 +6123,8 @@ function screenerHtml() {
     <div class="sc-tb scr-tb">${preSel}${act.join("")}<button class="sc-btn${SCR_UI.f ? " on" : ""}" data-scrfo>＋ Filter</button>${nAct > 1 ? `<button class="hlink scr-rs" data-scrpre="">Zurücksetzen</button>` : ""}
       <span class="sc-tb-r"><span class="sc-cnt"><span class="sc-n">${fmt(list.length, 0)} Aktien</span>${gl("scr")}</span>${nAct && !svCur ? `<button class="sc-btn" data-scrsave title="Screen speichern" aria-label="Screen speichern">☆</button>` : ""}${svCur ? `<button class="sc-btn" data-scrsvdel="${esc(svCur.id)}" title="Gespeicherten Screen löschen" aria-label="Screen löschen">${IC.trash}</button>` : ""}<button class="sc-btn spalten${SCR_UI.c ? " on" : ""}" data-scrco>Spalten</button></span></div>
     ${panel}${colsPn}${nl}${views}
-    <div class="table-wrap"><table class="scr-t"><thead><tr>${COLS.map(([k, l]) => `<th class="${k === "n" || k === "sec" || k === "tr" ? "" : "num "}${S.k === k ? "sorted" + (S.asc ? " asc" : "") : ""}" data-scrs="${k}">${l}</th>`).join("")}</tr></thead>
-      <tbody>${shown.map(r => `<tr>${COLS.map(([k]) => `<td class="${k === "n" || k === "sec" || k === "tr" ? "" : "num"}">${cell(r, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="table-wrap"><table class="scr-t"><thead><tr>${RK ? `<th class="num scr-rk">Platz</th>` : ""}${COLS.map(([k, l]) => `<th class="${k === "n" || k === "sec" || k === "tr" ? "" : "num "}${S.k === k ? "sorted" + (S.asc ? " asc" : "") : ""}" data-scrs="${k}">${l}</th>`).join("")}</tr></thead>
+      <tbody>${shown.map((r, i) => `<tr>${RK ? `<td class="num scr-rk">${scrVal(r, "v_sc") != null ? `<b>${i + 1}</b>` : ""}</td>` : ""}${COLS.map(([k]) => `<td class="${k === "n" || k === "sec" || k === "tr" ? "" : "num"}">${cell(r, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     ${list.length > shown.length ? `<div class="row-actions" style="justify-content:center;margin:12px 0"><button class="btn ghost" data-scrmore>Weitere ${fmt(Math.min(240, list.length - shown.length), 0)} anzeigen</button></div>` : ""}
     <div class="note" style="margin:8px 2px 0">Stand: letzter Scan. Kurse und Kennzahlen aus dem Kairo-Scan (alle Aktien ab 2 Mrd. $ Börsenwert). Keine Anlageberatung.</div></div>`;
 }
@@ -11507,8 +11514,11 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.298";
-const APP_NEWS = [["2027.01.298", "Score schärfer: Bewertung entscheidet mit", [
+const APP_VER = "2027.01.299";
+const APP_NEWS = [["2027.01.299", "Rangliste nach Score", [
+  ["Die besten Aktien auf einen Blick", "Neue Vorlage „Rangliste nach Score“ im Screener: alle Aktien mit Score, die stärksten oben, mit Platznummer. Mit Region, Sektor oder Börsenwert kombinierbar."],
+  ["Platz im Steckbrief", "Neben dem Score steht, auf welchem Platz die Aktie unter allen liegt – ein Tipp auf „Zur Rangliste aller Aktien“ öffnet die Liste."]]],
+ ["2027.01.298", "Score schärfer: Bewertung entscheidet mit", [
   ["Teure Aktien nie „überzeugend“", "Ist weniger als die Hälfte der Bewertungskriterien erfüllt, ist der Score höchstens 54 – egal wie gut Wachstum und Qualität sind. Der Rechenweg steht jetzt direkt unter dem Score."],
   ["Fazit in einem Satz", "Zum Beispiel „Historischer Rabatt bei starkem Wachstum: Forward-KGV 22 % unter dem 5-Jahres-Schnitt, Umsatz +44 %“."],
   ["Cash Conversion", "Neues Kriterium: freier Cashflow mindestens 80 % des Nettogewinns – zeigt, ob der Gewinn auch als Geld ankommt."],
