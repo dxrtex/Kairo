@@ -268,3 +268,8 @@ def test_sec_uralt_wird_verworfen(monkeypatch):
     monkeypatch.setattr(V, "_today", lambda: V._d("2027-01-01"))
     y = ("2010-01-01", "2010-12-31")
     assert V.sec_part(facts(Revenues=[fact(*y, 1000.0)], NetIncomeLoss=[fact(*y, 200.0)])) is None
+
+
+def test_da_check_hohe_investitionen_ok():
+    # Google: Investitionen riesig, Abschreibungen aber > 1 % vom Umsatz → kein Alarm
+    assert V.da_check({"ttm": {"rev": 470e9, "capex": 150e9, "da": 25e9, "oi": 160e9}}) == {}

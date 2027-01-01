@@ -860,10 +860,11 @@ def xcheck(sec: dict, yh: dict, mc_rep: float | None, get_stmt) -> dict:
 
 
 def da_check(sec: dict) -> dict:
-    """Abschreibungen unplausibel klein (unter 20 % der Investitionen bei nennenswerten Investitionen) → EBITDA unsicher."""
+    """Abschreibungen unplausibel klein (unter 1 % vom Umsatz und unter 20 % der Investitionen, bei nennenswerten
+    Investitionen) → EBITDA unsicher. AMD hatte 0,6 % vom Umsatz; Google/Lilly investieren viel, schreiben aber > 2 % ab."""
     T = sec.get("ttm") or {}
     da, capex, rev = T.get("da"), T.get("capex"), T.get("rev")
-    if da is None or not capex or not rev or capex < .02 * rev or da >= .2 * capex:
+    if da is None or not capex or not rev or capex < .02 * rev or da >= .2 * capex or da >= .01 * rev:
         return {}
     return {"ebitda": [T["oi"] + da if T.get("oi") is not None else None, None, None, "unsicher"]}
 
@@ -893,7 +894,10 @@ def one(t: str, cik: int | None) -> dict | None:
     if sec and o.get("src") == "SEC" and not yh.get("fin"):
         import yfinance as yf
         mc_rep = yh["mc"] / (yh.get("fx") or 1.0) if yh.get("mc") else None
-        apply_xcheck(o, {**xcheck(sec, yh, mc_rep, lambda: yahoo_stmt(yf.Ticker(t))), **da_check(sec)})
+        try:                                  # Gegenprobe darf eine Aktie nie zum Absturz bringen
+            apply_xcheck(o, {**xcheck(sec, yh, mc_rep, lambda: yahoo_stmt(yf.Ticker(t))), **da_check(sec)})
+        except Exception as e:
+            print(f"  Gegenprobe {t}: {e}", flush=True)
     o["sec"], o["ind"] = yh.get("sec"), yh.get("ind")
     if yh.get("stmt_err"):
         o["stmt_err"] = yh["stmt_err"]
@@ -936,7 +940,9 @@ def combine(parts: list[Path], prev: Path | None) -> dict:
                 if len(v) >= 8:
                     m[k] = round(statistics.median(v), 4)
             med[f"{key}:{g}"] = m
-    return {"generated": time.strftime("%Y-%m-%d"), "n": len(by), "med": med, "by": by}
+    xc = sorted(t for t, o in by.items() if o.get("xc"))
+    print(f"Gegenprobe: {len(xc)} von {len(by)} Aktien mit widersprüchlichen Rohzahlen (Kriterien ausgeblendet): {', '.join(xc[:60])}", flush=True)
+    return {"generated": time.strftime("%Y-%m-%d"), "n": len(by), "xc_n": len(xc), "med": med, "by": by}
 
 
 DETAIL = ("hist", "fpe_log", "fpe_ser", "fy", "flags", "yahoo_fill", "stmt_err")
