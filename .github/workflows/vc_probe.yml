@@ -17,14 +17,12 @@ jobs:
           from backend.earnfast import _sec_ua, ciks
           from backend import valuecheck as V
           cm = ciks()
-          tags = ["MarketableSecuritiesNoncurrent","AvailableForSaleSecuritiesDebtSecuritiesNoncurrent","HeldToMaturitySecuritiesNoncurrent","LongTermInvestments","EquitySecuritiesFvNiNoncurrent","MarketableSecuritiesCurrent","ShortTermInvestments","AvailableForSaleSecuritiesDebtSecuritiesCurrent","CashAndCashEquivalentsAtCarryingValue"]
-          for t in ["MU","AAPL","GOOGL","MSFT","COST","META"]:
+          for t in ["GOOGL","MSFT","MU","AAPL","COST","NVDA","META","KO","XOM","UNH"]:
               f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[t]):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
-              out = {}
-              for g in tags:
-                  v, e = V.latest_stock(V.stocks(f, (g,)))
-                  if v is not None: out[g] = (round(v/1e9,2), e)
-              print("==", t, out, flush=True)
+              b = V.sec_part(f)["bal"]
+              S = {k: V.stocks(f, tg) for k, tg in V.STOCK.items()}
+              comp = {k: (lambda v: round(v/1e9,2) if v is not None else None)(V._recent(S[k], b["end"])) for k in ("ltd","ltdc","ltd_all","ltdcl","ltdclc","std","opl","opln","oplc","fl","fln","flc")}
+              print("==", t, b["end"], "cash", round((b["cash"] or 0)/1e9,2), "sti", round((b["sti"] or 0)/1e9,2), "debt", round((b["debt"] or 0)/1e9,2), "netcash", round(((b["cash"] or 0)+(b["sti"] or 0)-(b["debt"] or 0))/1e9,2), comp, flush=True)
           PY
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}

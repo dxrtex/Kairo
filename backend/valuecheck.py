@@ -177,9 +177,22 @@ def _at(st: dict, e: str):
     return st[near[0]][0] if near else None
 
 
-def _debt(S: dict, e: str | None):
+def _recent(st: dict, e: str, days: int = 400):
+    """Wert zum Stichtag e, sonst der jüngste Wert davor aus höchstens `days` Tagen (Leasing u. ä. stehen oft nur im
+    Jahresbericht). Ältere Werte zählen nicht – das wären Tags, die eine Firma nicht mehr verwendet."""
+    v = _at(st, e)
+    if v is not None:
+        return v
+    E = _d(e)
+    prev = sorted(k for k in st if 0 <= (E - _d(k)).days <= days)
+    return st[prev[-1]][0] if prev else None
+
+
+def _debt(S: dict, e: str | None, recent: bool = False):
     """Finanzschulden inkl. Leasing am Stichtag (Definition wie bei StockAnalysis/S&P: Anleihen, Kredite, Leasing)."""
     g = (lambda k: _at(S[k], e) if k in S else None) if e else (lambda k: latest_stock(S[k])[0] if k in S else None)
+    if e and recent:
+        g = lambda k: _recent(S[k], e) if k in S else None
     lt, ltc, lta, lcl, lclc = g("ltd"), g("ltdc"), g("ltd_all"), g("ltdcl"), g("ltdclc")
     if lcl is not None or lclc is not None:          # Finanzierungsleasing steckt schon in diesen Werten
         core, fin = (lcl or 0) + (lclc or 0), 0
@@ -212,9 +225,11 @@ def sec_part(facts: dict) -> dict | None:
     out["ttm"] = T
     out["fcur"] = cur
     cash, ce = latest_stock(S["cash"])
-    sti, lti = latest_stock(S["sti"])[0], latest_stock(S["lti"])[0]
+    # alle Bilanzposten zum selben Stichtag wie die Barmittel – sonst mischen sich alte Werte von Tags ein, die eine Firma
+    # nicht mehr verwendet (1.1.2027: Alphabet meldete Schulden unter neuem Tag, der alte Stand von 2025 blieb hängen)
+    sti, lti = (_recent(S["sti"], ce, 100), _recent(S["lti"], ce, 100)) if ce else (None, None)
     sti = (sti or 0) + (lti or 0) if sti is not None or lti is not None else None
-    out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, None), "eq": latest_stock(S["eq"])[0], "end": ce}
+    out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, ce, recent=True) if ce else None, "eq": _recent(S["eq"], ce, 100) if ce else None, "end": ce}
     years = sorted(fiscal_years(F["rev"]) or fiscal_years(F["ni"]))[-11:]
     H: dict = {"y": [e[:10] for e in years]}
     for k in ("rev", "gp", "cogs", "oi", "ni", "pretax", "tax", "ocf", "capex", "sbc", "da", "eps", "sh"):
