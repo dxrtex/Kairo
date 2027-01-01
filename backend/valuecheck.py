@@ -357,6 +357,10 @@ def five_year(out: dict, src: dict, yh: dict, fx: float) -> dict:
         if m is not None:
             r[f"{k}5"], r[f"{k}5_n"] = (_r4(m) if k == "om" else _r(m)), n
             r[f"{k}_vs5"] = _vs(now, m)
+    cc = [f / n if f is not None and n and n > 0 else None for f, n in zip(hm.get("fcf") or [], hm.get("ni") or [])]
+    m, n = _mean5([min(x, 5.0) if x is not None else None for x in cc])      # Ausreißer (Gewinn fast null) gedeckelt
+    if m is not None:
+        r["cc5"], r["cc5_n"], r["cc_vs5"] = _r4(m), n, _vs(out.get("cconv"), m)
     # KGV (letzte 12 Monate, bereinigt) gegen Monats-Schnitt der letzten 5 Jahre
     t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
     r["pe"] = round(px / t4, 2) if px and t4 and t4 > 0 and px / t4 < 500 else None
@@ -474,6 +478,9 @@ def derive(sec: dict | None, yh: dict) -> dict:
     sh = [x for x in (out["hist"].get("sh") or []) if x]
     out["sh3"] = _r4(sh[-1] / sh[-4] - 1) if len(sh) >= 4 and sh[-4] > 0 else None
     out["fcf_m"] = _r4(_div(fcf, T.get("rev")))
+    # Cash Conversion (1.1.2027): freier Cashflow ÷ Nettogewinn – entlarvt Gewinne, die nur auf dem Papier stehen
+    out["ni_ttm"] = _r(T.get("ni"))
+    out["cconv"] = _r4(fcf / T["ni"]) if fcf is not None and T.get("ni") and T["ni"] > 0 else None
     out["nc_mc"] = _r4(netcash * fx / mc) if netcash is not None and mc else None
     out.update(five_year(out, src, yh, fx))
     # Banken/Versicherungen
