@@ -17,7 +17,7 @@ jobs:
           from backend.earnfast import _sec_ua, ciks
           from backend import valuecheck as V
           cm = ciks()
-          for t in ["GOOGL","MSFT","MU","AAPL","COST","NVDA","META","KO","XOM","UNH"]:
+          for t in ["NVDA","GOOGL","MSFT","AAPL","MU","COST","META"]:
               f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[t]):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
               b = V.sec_part(f)["bal"]
               S = {k: V.stocks(f, tg) for k, tg in V.STOCK.items()}

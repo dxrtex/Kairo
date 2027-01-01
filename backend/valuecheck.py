@@ -227,7 +227,13 @@ def sec_part(facts: dict) -> dict | None:
     cash, ce = latest_stock(S["cash"])
     # alle Bilanzposten zum selben Stichtag wie die Barmittel – sonst mischen sich alte Werte von Tags ein, die eine Firma
     # nicht mehr verwendet (1.1.2027: Alphabet meldete Schulden unter neuem Tag, der alte Stand von 2025 blieb hängen)
-    sti, lti = (_recent(S["sti"], ce, 100), _recent(S["lti"], ce, 100)) if ce else (None, None)
+    # je Tag einzeln und den größten Wert nehmen: manche Firmen melden „ShortTermInvestments“ = 0 und die Wertpapiere unter
+    # einem anderen Tag (1.1.2027: Nvidia – 47 Mrd. fehlten, Net Cash −9,6 statt +38 Mrd.)
+    def _best(key):
+        vals = [_recent(stocks(facts, (t,), cur), ce, 100) for t in STOCK[key]] if ce else []
+        vals = [v for v in vals if v is not None]
+        return max(vals) if vals else None
+    sti, lti = _best("sti"), _best("lti")
     sti = (sti or 0) + (lti or 0) if sti is not None or lti is not None else None
     out["bal"] = {"cash": cash, "sti": sti, "debt": _debt(S, ce, recent=True) if ce else None, "eq": _recent(S["eq"], ce, 100) if ce else None, "end": ce}
     years = sorted(fiscal_years(F["rev"]) or fiscal_years(F["ni"]))[-11:]
