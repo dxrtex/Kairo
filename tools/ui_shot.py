@@ -59,6 +59,11 @@ async def shots(url: str) -> list[str]:
                 if not has and t == "NVDA":
                     errs.append(f"{name} {t}: kein Kerzen-Chart")
                 await pg.screenshot(path=str(OUT / f"{name}_4_{t}.png"))
+                if t == "NVDA":
+                    await pg.evaluate("document.querySelector('#ss-u') && document.querySelector('#ss-u').scrollIntoView()")
+                    await pg.wait_for_timeout(800)
+                    print(name, "Urteil:", await pg.evaluate("[...document.querySelectorAll('.sv-fz, .sv-calc, .vc-warn div')].map(x=>x.innerText).join(' || ')"), flush=True)
+                    await pg.screenshot(path=str(OUT / f"{name}_6_NVDA_urteil.png"))
             await pg.evaluate("document.querySelector('[data-ssfs]').click()")
             await pg.wait_for_timeout(1500)
             await pg.screenshot(path=str(OUT / f"{name}_5_vollbild.png"))
