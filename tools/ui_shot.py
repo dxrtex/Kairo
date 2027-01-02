@@ -72,7 +72,7 @@ async def shots(url: str) -> list[str]:
     return errs
 
 
-TOUR = ["today", "etf", "scanner", "chart", "calendar", "news", "depot", "journal", "bilanz", "settings"]
+TOUR = ["today", "scanner", "chart", "calendar", "depot"]
 
 
 async def tour(url: str) -> list[str]:
@@ -96,13 +96,14 @@ async def tour(url: str) -> list[str]:
                     await pg.evaluate(CLEAN)
                     await pg.screenshot(path=str(OUT / f"t_{name}_{theme}_{sec}.png"), full_page=True)
                 if theme == "dark":
-                    for t in ("NESN.SW", "MC.PA", "0700.HK", "ABBV"):
+                    for t in ("NESN.SW", "0700.HK", "ABBV", "GM", "JPM", "005930.KS"):
                         await pg.goto(f"{url}?nosplash=1&sec=scanner")
                         await pg.wait_for_timeout(3000)
                         await pg.evaluate(f"sheetOpen('{t}')")
                         await pg.wait_for_timeout(4000); await pg.evaluate(CLEAN)
                         print(name, t, "Score:", await pg.evaluate("(document.querySelector('.sv-badge')||{}).textContent"),
-                              "| Quelle:", await pg.evaluate("(document.querySelector('.vc-src')||{}).textContent"), flush=True)
+                              "| Quelle:", await pg.evaluate("(document.querySelector('.vc-src')||{}).textContent"),
+                              "| Fazit:", await pg.evaluate("[...document.querySelectorAll('.sv-fz, .vc-warn div, .ss-k')].map(x=>x.innerText.replace(/\\s+/g,' ')).join(' || ')"), flush=True)
                         await pg.screenshot(path=str(OUT / f"t_{name}_sheet_{t}.png"), full_page=True)
                 await ctx.close()
         await b.close()
@@ -118,7 +119,7 @@ def extra() -> None:
             (SITE / "data" / rel).write_bytes(urllib.request.urlopen(LIVE + rel, timeout=60).read())
         except Exception as exc:
             print("Laden", rel, exc)
-    for t in ("RIVN", "NVDA", "MSFT", "NESN.SW", "MC.PA", "0700.HK", "ABBV"):
+    for t in ("RIVN", "NVDA", "MSFT", "NESN.SW", "0700.HK", "ABBV", "GM", "JPM", "005930.KS"):
         for rel in (f"charts/{t}.json", f"co/{splitdetail.bucket(t):03d}.json"):
             f = SITE / "data" / rel
             f.parent.mkdir(parents=True, exist_ok=True)
