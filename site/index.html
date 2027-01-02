@@ -2263,6 +2263,14 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 .ss-chart { margin: 14px 0 4px; } .ss-chart svg { width: 100%; height: 150px; display: block; } .ss-ld { color: var(--muted); font-size: 13px; padding: 20px 0; }
 .ss-rg { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .ss-rg button { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 3px 11px; font: inherit; font-size: 12.5px; cursor: pointer; } .ss-rg button.on { color: var(--text); border-color: var(--text); } .ss-rg span { margin-left: auto; font-weight: 650; font-size: 13px; }
 .ss-ax { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+/* Steckbrief: echter Kerzen-Chart wie im Chart-Bereich, auf Wunsch im Vollbild (Wunsch Jonny 2.1.2027) */
+.ss-lw .ss-cv { height: 320px; position: relative; } .ss-lw .ss-cv .note { padding: 20px 0; }
+.ss-rg .ss-b { display: inline-flex; align-items: center; gap: 5px; } .ss-rg .ss-b svg { width: 14px; height: 14px; } .ss-rg a.ss-b { text-decoration: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 11px; font-size: 12.5px; }
+.ss-rg .ss-x { display: none; }
+.ss-lw.ss-fs { position: fixed; inset: 0; z-index: 9000; margin: 0; background: var(--bg); display: flex; flex-direction: column;
+  padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 14px); }
+.ss-lw.ss-fs .ss-cv { flex: 1; height: auto; } .ss-lw.ss-fs .ss-rg { margin-bottom: 10px; flex-wrap: wrap; } .ss-lw.ss-fs .ss-rg .ss-x { display: inline-flex; } .ss-lw.ss-fs .ss-fsb { display: none; }
+.ss-lw .ss-nm { display: none; font-weight: 700; margin-right: 6px; } .ss-lw.ss-fs .ss-nm { display: inline; }
 .ss-row { display: flex; gap: 10px; align-items: center; } .ss-row > .vseg { flex: 1; min-width: 0; }
 .ss-ks { display: flex; flex-wrap: wrap; margin-top: 14px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
 .ss-k { flex: 1 1 150px; box-shadow: 0 0 0 .5px var(--line); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; } .ss-k span { font-size: 12px; color: var(--muted); } .ss-k b { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; } .ss-k small { font-size: 11.5px; color: var(--muted); }
@@ -5720,8 +5728,42 @@ function searchCard(r) {
 // Oben Kurs und Verlauf, darunter die Eckdaten, dann „Bewertung & Qualität“ (dieselbe Karte wie unter dem Chart) und die Beschreibung.
 function sheetRow(t) { return rowOf(t) || (searchIdx || []).find(r => r.t === t || tkClean(r.t) === tkClean(t)) || null; }
 function sheetOpen(t) { state.ssT = t; state.sec = "scanner"; const i = $("search"); if (i) { i.value = ""; $("searchX").hidden = true; } save(); render(); scrollTo({ top: 0, behavior: "smooth" }); }
+// Kerzen-Chart (TradingView Lightweight Charts™, derselbe wie im Chart-Bereich): Tageskerzen bis 1 Jahr, Wochenkerzen darüber,
+// EMA 20/50 wie bei den Mehrfach-Charts, Vollbild per Knopf. Ohne Tageskerzen (nicht im Scan) bleibt die Monatslinie.
+const SS_R = [["63", "3M"], ["126", "6M"], ["252", "1J"], ["1260", "5J"], ["all", "Max"]], SSCH = { chart: null, ro: null, seq: 0 };
 function sheetChart(t) {
-  const px = (detOf(t) || {}).pxm, R = state.ssR || "5"; if (!px || !px.c || px.c.length < 13) return getJson("fund.json") && !detOf(t) && getJson(`co/${detB(t)}.json`) === undefined ? `<div class="ss-chart ss-ld">Verlauf lädt …</div>` : "";
+  const R = SS_R.some(([k]) => k === state.ssR) ? state.ssR : "252", r = sheetRow(t) || {};
+  setTimeout(() => ssMount(t), 0);
+  return `<div class="ss-chart ss-lw${SSCH.fs ? " ss-fs" : ""}" id="ssBox"><div class="ss-rg" role="tablist"><b class="ss-nm">${esc(r.n || r.name || tkClean(t))}</b>${SS_R.map(([k, l]) => `<button class="${R === k ? "on" : ""}" data-ssr="${k}">${l}</button>`).join("")}
+      <span id="ssChg"></span><button class="ss-b ss-fsb" data-ssfs title="Chart groß anzeigen" aria-label="Vollbild">${IC.full || "⤢"} Vollbild</button>
+      <a class="ss-b" href="${tvUrl(t)}" target="_blank" rel="noopener">TradingView ↗</a><button class="ss-b ss-x" data-ssfs aria-label="Vollbild schließen">✕ Schließen</button></div>
+    <div class="ss-cv" id="ssCv"><div class="note">Chart lädt …</div></div></div>`;
+}
+function ssDrop() { try { SSCH.ro && SSCH.ro.disconnect(); } catch (e) {} try { SSCH.chart && SSCH.chart.remove(); } catch (e) {} SSCH.chart = SSCH.ro = null; }
+async function ssMount(t) {
+  const seq = ++SSCH.seq, el = $("ssCv"); if (!el || !window.LightweightCharts) return;
+  let c = null; try { c = byTicker(t) || rowOf(t) ? await loadChart(t) : null; } catch (e) { delete chartCache[t]; }
+  if (seq !== SSCH.seq || !$("ssCv")) return;
+  ssDrop();
+  if (!c || !c.t || c.t.length < 20) {            // kein Tages-Chart vorhanden → Monatslinie wie bisher
+    const b = $("ssBox"); if (b) { const h = sheetChartSvg(t); b.outerHTML = h || ""; } return; }
+  const R = SS_R.some(([k]) => k === state.ssR) ? state.ssR : "252", tf = R === "1260" || R === "all" ? "W" : "D", cc = tfAgg(c, tf), LW = window.LightweightCharts;
+  el.innerHTML = "";
+  const chart = LW.createChart(el, { ...chartOpts(el), crosshair: { mode: 0 } });
+  const se = chart.addCandlestickSeries({ upColor: "#30d158", downColor: "#ff453a", borderVisible: false, wickUpColor: "#30d158", wickDownColor: "#ff453a" });
+  se.setData(cc.t.map((d, k) => ({ time: d, open: cc.o[k], high: cc.h[k], low: cc.l[k], close: cc.c[k] })).filter(b => b.close != null));
+  [["e20", "#f4b740"], ["e50", "#4aa3ff"]].forEach(([k, col]) => { if (!cc[k]) return; chart.addLineSeries({ color: col, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+    .setData(cc.t.map((d, j) => cc[k][j] == null ? null : { time: d, value: cc[k][j] }).filter(Boolean)); });
+  const n = cc.t.length, bars = R === "all" ? n : Math.round(+R / (tf === "W" ? 5 : 1)), from = Math.max(0, n - bars);
+  chart.timeScale().setVisibleLogicalRange({ from, to: n + 2 });
+  const s0 = cc.c.slice(from).find(v => v != null), last = cc.c[n - 1], ch = $("ssChg");
+  if (ch && s0) { ch.className = last >= s0 ? "up" : "down"; ch.textContent = sgnPct(last / s0 - 1, 0); }
+  SSCH.chart = chart; SSCH.ro = new ResizeObserver(() => { if (el.clientWidth && SSCH.chart === chart) chart.applyOptions({ width: el.clientWidth, height: el.clientHeight }); }); SSCH.ro.observe(el);
+}
+function ssFs(on) { SSCH.fs = on; const b = $("ssBox"); if (b) b.classList.toggle("ss-fs", on); document.documentElement.classList.toggle("fs-on", on); }
+document.addEventListener("keydown", e => { if (e.key === "Escape" && SSCH.fs) ssFs(false); });
+function sheetChartSvg(t) {
+  const px = (detOf(t) || {}).pxm, R = ({ "1": "1", "5": "5", m: "m" })[state.ssR] || "5"; if (!px || !px.c || px.c.length < 13) return getJson("fund.json") && !detOf(t) && getJson(`co/${detB(t)}.json`) === undefined ? `<div class="ss-chart ss-ld">Verlauf lädt …</div>` : "";
   const n = R === "1" ? 13 : R === "5" ? 61 : px.c.length, C = px.c.slice(-n).filter(v => v != null); if (C.length < 3) return "";
   const W = 600, H = 150, lo = Math.min(...C), hi = Math.max(...C), X = i => (i / (C.length - 1) * W).toFixed(1), Y = v => (8 + (hi - v) / ((hi - lo) || 1) * (H - 24)).toFixed(1);
   const up = C[C.length - 1] >= C[0], col = up ? "var(--up)" : "var(--down)", line = C.map((v, i) => `${i ? "L" : "M"}${X(i)},${Y(v)}`).join("");
@@ -5752,7 +5794,19 @@ const VC_CRIT = [
   ["b", "Forward-KGV mindestens 15 % unter dem 5-Jahres-Schnitt", o => o.fpe_vs5 == null ? null : o.fpe_vs5 <= -.15],
   ["b", "KGV unter dem 5-Jahres-Schnitt", o => o.pe_vs5 == null ? null : o.pe_vs5 < 0],
   ["b", "Kurs / freier Cashflow unter dem 5-Jahres-Schnitt", o => o.fin ? null : o.pfcf_vs5 != null ? o.pfcf_vs5 < 0 : o.fcf != null && o.fcf <= 0 ? false : null],
-  ["b", "PEG unter 1,5", o => o.peg != null ? o.peg < 1.5 : o.eps_g1 != null && o.eps_g1 <= 0 ? false : null]];
+  ["b", "PEG unter 1,5", o => o.peg != null ? o.peg < 1.5 : o.eps_g1 != null && o.eps_g1 <= 0 ? false : null],
+  // Ersatz-Kriterien (2.1.2027, Wunsch Jonny: „keine große Aktie ohne Score“): fehlt die 5-Jahres-Historie (junge Firma, Verlustjahre,
+  // Auslandsaktie mit nur 4 Berichtsjahren), wird stattdessen mit dem Median der eigenen Branche verglichen – nie beides zugleich
+  ["b", "Forward-KGV mindestens 15 % unter dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMed(o, "fpe"), v = o.fpe_ntm || o.fpe;
+    return o.fpe_vs5 != null || !m || !v ? null : v / m - 1 <= -.15; }],
+  ["b", "Kurs / freier Cashflow unter dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMed(o, "p_fcf");
+    return o.fin || o.pfcf_vs5 != null || (o.fcf != null && o.fcf <= 0) || !m || !o.p_fcf ? null : o.p_fcf < m; }],
+  ["b", "EV/EBITDA unter dem Branchen-Median (ersatzweise – keine KGV-Historie)", o => { const m = vcMed(o, "ev_ebitda");
+    return o.fin || o.pe_vs5 != null || !m || !(o.ev_ebitda > 0) ? null : o.ev_ebitda < m; }],
+  ["q", "Operative Marge über dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMed(o, "om");
+    return o.fin || o.om5 != null || o.om == null || m == null ? null : o.om >= m; }]];
+// Branchen-Median aus vc.json (Branche mit mind. 8 Firmen, sonst Sektor)
+const vcMed = (o, k) => { const M = (getJson("vc.json") || {}).med || {}, a = M["ind:" + o.ind], b = M["sec:" + o.sec]; return (a && a[k] != null ? a[k] : b && b[k] != null ? b[k] : null); };
 const VC_AREA = { f: "Forecast", q: "Qualität", b: "Bewertung" };
 // Beträge im Steckbrief: unter 100 Mrd. mit einer Nachkommastelle (14,4 Mrd. statt 14 Mrd.), damit Wachstumsraten nachvollziehbar sind
 const svAmt = v => { if (v == null) return "–"; const a = Math.abs(v), s = v < 0 ? "−" : "";
@@ -5766,12 +5820,15 @@ function vcScore(o, f) {
   const R = VC_CRIT.filter(([, l]) => !skip.test(l)).map(([a, l, fn]) => ({ a, l, ok: sus && est.test(l) ? null : fn(o, f || {}) })), A = {};
   for (const x of R) { if (x.ok == null) continue; const s = A[x.a] || (A[x.a] = { y: 0, n: 0 }); s.n++; if (x.ok) s.y++; }
   // Score nur mit genug prüfbaren Kriterien je Bereich – sonst käme eine Aktie mit Datenlücken zu leicht auf 100
-  const need = o.fin ? { f: 3, q: 2, b: 2 } : { f: 3, q: 4, b: 3 }, reit = vcReit(o), full = !reit && ["f", "q", "b"].every(a => A[a] && A[a].n >= need[a]);
+  // Mindestzahl prüfbarer Kriterien je Bereich. Darunter, aber mit mind. 2 je Bereich (Banken: Bewertung 1), gibt es einen
+  // „vorläufigen“ Score – klar gekennzeichnet, statt gar keinen (2.1.2027: über die Hälfte der Aktien stand sonst ohne Score da)
+  const need = o.fin ? { f: 3, q: 2, b: 2 } : { f: 3, q: 4, b: 3 }, min = o.fin ? { f: 2, q: 2, b: 1 } : { f: 2, q: 2, b: 2 }, reit = vcReit(o);
+  const full = !reit && ["f", "q", "b"].every(a => A[a] && A[a].n >= min[a]), prov = full && ["f", "q", "b"].some(a => A[a].n < need[a]);
   const raw = full ? Math.round(["f", "q", "b"].reduce((s, a) => s + A[a].y / A[a].n, 0) / 3 * 100) : null;
   // Teuer bewertet (weniger als die Hälfte der Bewertungskriterien erfüllt) → höchstens 54: eine teure Aktie ist nie „überzeugend“
   const peak = !o.fin && o.om > 0 && o.om5 > 0 && ((VC_CYC.test(String(o.ind || "")) && o.om / o.om5 >= 1.25) || o.om / o.om5 >= 2);
   const cap = raw != null && raw > 54 && (A.b.y / A.b.n < .5 || peak);
-  const res = { sus, reit, cap, peak, raw, R, A, t: cap ? 54 : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
+  const res = { sus, reit, cap, peak, raw, R, A, prov, t: cap ? 54 : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
   VC_SCW.set(o, res); return res;
 }
 // REITs (Immobilien-Trusts): KGV und freier Cashflow sagen dort wenig (Maßstab wäre FFO – nicht kostenlos verfügbar) → kein Score
@@ -5944,7 +6001,9 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-ssclose]")) { state.ssT = ""; save(); render(); return; }
   const g = e.target.closest("[data-ssgo]"); if (g) { const x = $("ss-" + g.dataset.ssgo); if (x) x.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   if (e.target.closest("[data-ssscr]")) { state.ssT = ""; state.scrOn = true; scrPreset("rank"); scrollTo({ top: 0 }); return; }
-  const r = e.target.closest("[data-ssr]"); if (r) { state.ssR = r.dataset.ssr; save(); const b = document.querySelector(".ss-chart"), t = state.ssT; if (b && t) b.outerHTML = sheetChart(t); }
+  const fsb = e.target.closest("[data-ssfs]"); if (fsb) { ssFs(!SSCH.fs); return; }
+  const r = e.target.closest("[data-ssr]"); if (r) { state.ssR = r.dataset.ssr; save(); const b = document.querySelector(".ss-chart"), t = state.ssT;
+    if (b && t) b.outerHTML = b.classList.contains("ss-lw") ? sheetChart(t) : sheetChartSvg(t); }
 });
 function searchHtml() {
   const q = $("search").value.trim().toLowerCase();

@@ -13,26 +13,19 @@ jobs:
       - run: pip install -r requirements.txt
       - run: |
           python - <<'PY'
-          import requests, yfinance as yf, traceback
-          from backend.earnfast import ciks, _sec_ua
+          import time
+          from backend.earnfast import ciks
           from backend import valuecheck as V
           cm = ciks()
-          for tk in ["UL", "BTI", "HSBC", "RIO"]:
-              print("== CIK", tk, cm.get(tk), flush=True)
-              if cm.get(tk):
-                  j = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[tk]):010d}.json", headers=_sec_ua(), timeout=40).json()
-                  f = j.get("facts", {})
-                  print("== TAX", tk, {k: len(v) for k, v in f.items()}, flush=True)
-                  ifr = f.get("ifrs-full", {})
-                  for tag in ("Revenue", "ProfitLoss", "ProfitLossAttributableToOwnersOfParent", "CashFlowsFromUsedInOperatingActivities", "PurchaseOfPropertyPlantAndEquipment", "CashAndCashEquivalents", "Borrowings"):
-                      if tag in ifr:
-                          u = ifr[tag]["units"]; cur = list(u)[0]; rows = u[cur][-3:]
-                          print("==  ", tk, tag, cur, [(r.get("start"), r.get("end"), r.get("form"), r["val"]) for r in rows], flush=True)
+          K = ("src","ttm_end","fcur","mc","rev_ttm","ni_ttm","fcf","netcash","om","p_fcf","pe","fpe_ntm","ev_ebitda","fpe5","pe5","pfcf5","om5","xc","fl")
+          for tk in ["UL","BTI","RIO","SNY","TAK","DEO","BHP","NGG","HSBC","SAP","ASML","TSM","NVO","SHEL"]:
               try:
-                  st = V.yahoo_stmt(yf.Ticker(tk))
-                  print("== YST", tk, None if st is None else (st.get("ttm_end"), {k: round(v/1e9, 2) for k, v in st["ttm"].items()}), flush=True)
+                  o = V.one(tk, cm.get(tk))
+                  print("==", tk, {k: (round(o[k]/1e9,2) if k in ("mc","rev_ttm","ni_ttm","fcf","netcash") and isinstance(o.get(k),(int,float)) else o.get(k)) for k in K}, flush=True)
               except Exception as e:
-                  print("== YST ERR", tk, repr(e), flush=True)
+                  print("== ERR", tk, repr(e), flush=True)
+              time.sleep(1)
+          PY
           PY
           PY
         env:
