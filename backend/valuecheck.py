@@ -520,7 +520,7 @@ def derive(sec: dict | None, yh: dict) -> dict:
     """Alle Kennzahlen aus SEC-Teil (oder Yahoo-Berichten außerhalb der USA) und Yahoo-Teil."""
     ys = yh.get("stmt")
     # 20-F/40-F-Firmen melden nur jährlich – sind die SEC-Zahlen älter als 200 Tage und Yahoo hat Quartale, gelten diese
-    if sec and ys and ys.get("ttm_end") and sec.get("ttm_end") and (_d(ys["ttm_end"]) - _d(sec["ttm_end"])).days > 200:
+    if sec and ys and not ys.get("annual") and ys.get("ttm_end") and sec.get("ttm_end") and (_d(ys["ttm_end"]) - _d(sec["ttm_end"])).days > 200:
         sec = None
     src = sec or ys or {}
     T, B = dict(src.get("ttm", {})), src.get("bal", {})
@@ -534,6 +534,8 @@ def derive(sec: dict | None, yh: dict) -> dict:
     mc = yh.get("mc")
     out: dict = {"src": src.get("src"), "ttm_end": src.get("ttm_end"), "cur": yh.get("cur"), "fcur": src.get("fcur") or yh.get("fcur"),
                  "mc": _r(mc), "rev_ttm": _r(T.get("rev")), "yahoo_fill": fill}
+    if src is ys and ys.get("annual"):
+        out["ttm_ann"] = 1                   # Zahlen = letztes Geschäftsjahr (Firma meldet keine Quartale)
     # Wachstum (Konsens)
     est = yh.get("est") or {}
     out["rev_g1"] = _g(est.get("rev1"), est.get("rev0"))
@@ -827,8 +829,25 @@ def yahoo_stmt(tk) -> dict | None:
             v = [_num(x) for x in list(r.values)[:4]]
             if len(v) == 4 and all(x is not None for x in v):
                 T[k] = sum(v) * (-1 if k == "capex" else 1)
-    if not T:
-        return None
+    te = str(qi.columns[0])[:10] if qi is not None and len(qi.columns) else None
+    if T.get("rev") is None and T.get("ni") is None:
+        # Keine 4 Quartale: Europa, Australien, Hongkong, Schweiz melden halbjährlich (2.1.2027: Nestlé, LVMH, Tencent, CSL,
+        # Rolls-Royce u. a. – rund 950 Aktien ganz ohne Zahlen). Dann gilt das letzte Geschäftsjahr, als „Jahresbericht“ markiert.
+        T, te = {}, str(ai.columns[0])[:10] if ai is not None and len(ai.columns) else None
+        for k, keys in Y_ROWS.items():
+            if k in ("sh", "eps"):
+                continue
+            df = ai if k in ("rev", "gp", "oi", "ni", "pretax", "tax", "da") else ac
+            r = _yrow(df, keys)
+            if r is None and k == "da":
+                r = _yrow(ac, keys)
+            if r is not None and len(r.values) and df is not None and str(df.columns[0])[:10] == te:
+                v = _num(r.values[0])
+                if v is not None:
+                    T[k] = v * (-1 if k == "capex" else 1)
+        if T.get("rev") is None and T.get("ni") is None:
+            return None
+        T["annual"] = 1
     B = {}
     for k, keys in Y_BAL.items():
         r = _yrow(qb, keys)
@@ -844,7 +863,8 @@ def yahoo_stmt(tk) -> dict | None:
     for k, keys in Y_BAL.items():
         r = _yrow(ab, keys)
         H[k] = [_num(x) for x in reversed(list(r.values))] if r is not None else [None] * len(H["y"])
-    return {"src": "Yahoo", "ttm": T, "bal": B, "hist": H, "ttm_end": str(qi.columns[0])[:10] if qi is not None and len(qi.columns) else None}
+    ann = bool(T.pop("annual", 0))
+    return {"src": "Yahoo", "ttm": T, "bal": B, "hist": H, "ttm_end": te, "annual": ann}
 
 
 # ------------------------------------------------------------------ IFRS-Berichte bei der SEC (20-F/6-K)

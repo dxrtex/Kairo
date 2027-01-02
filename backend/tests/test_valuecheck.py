@@ -288,3 +288,31 @@ def test_ifrs_abbildung(monkeypatch):
     assert "ShortTermBorrowings" not in f          # steckt schon in Borrowings
     s = V.sec_part(f)
     assert s["fcur"] == "EUR" and s["ttm"]["rev"] == 104.0 and s["bal"]["debt"] == 30.0 and s["bal"]["cash"] == 8.0
+
+
+def test_yahoo_stmt_jahresbericht_wenn_keine_quartale():
+    """Halbjahres-Melder (Nestlé, LVMH, Tencent): keine 4 Quartale → letztes Geschäftsjahr zählt, als Jahresbericht markiert."""
+    import pandas as pd
+    from backend import valuecheck as V
+    cols = [pd.Timestamp("2025-12-31"), pd.Timestamp("2024-12-31")]
+    ai = pd.DataFrame({cols[0]: [100.0, 20.0, 15.0], cols[1]: [90.0, 18.0, 14.0]}, index=["TotalRevenue", "OperatingIncome", "NetIncome"])
+    ac = pd.DataFrame({cols[0]: [25.0, -5.0], cols[1]: [22.0, -4.0]}, index=["OperatingCashFlow", "CapitalExpenditure"])
+    ab = pd.DataFrame({cols[0]: [30.0, 10.0], cols[1]: [28.0, 12.0]}, index=["CashAndCashEquivalents", "TotalDebt"])
+    qb = pd.DataFrame({pd.Timestamp("2026-06-30"): [33.0, 9.0]}, index=["CashAndCashEquivalents", "TotalDebt"])
+    semi = pd.DataFrame({pd.Timestamp("2026-06-30"): [55.0], pd.Timestamp("2025-06-30"): [50.0]}, index=["TotalRevenue"])
+
+    class TK:
+        def get_income_stmt(self, freq="yearly"):
+            return semi if freq == "quarterly" else ai
+
+        def get_cashflow(self, freq="yearly"):
+            return pd.DataFrame() if freq == "quarterly" else ac
+
+        def get_balance_sheet(self, freq="yearly"):
+            return qb if freq == "quarterly" else ab
+
+    st = V.yahoo_stmt(TK())
+    assert st["annual"] is True and st["ttm_end"] == "2025-12-31"
+    assert st["ttm"]["rev"] == 100.0 and st["ttm"]["ni"] == 15.0 and st["ttm"]["ocf"] == 25.0 and st["ttm"]["capex"] == 5.0
+    assert st["bal"]["cash"] == 33.0 and st["bal"]["debt"] == 9.0      # Bilanz vom neuesten Halbjahr
+    assert st["hist"]["rev"] == [90.0, 100.0]

@@ -13,19 +13,15 @@ jobs:
       - run: pip install -r requirements.txt
       - run: |
           python - <<'PY'
-          import yfinance as yf
-          for s in ["0700.HK","NESN.SW","MC.PA","RR.L","CSL.AX","HEIA.AS","HEN3.DE","1810.HK"]:
-              tk = yf.Ticker(s)
-              for nm, f in (("qi", lambda: tk.get_income_stmt(freq="quarterly")), ("qc", lambda: tk.get_cashflow(freq="quarterly")), ("qb", lambda: tk.get_balance_sheet(freq="quarterly")),
-                            ("ai", lambda: tk.get_income_stmt()), ("ac", lambda: tk.get_cashflow()), ("ab", lambda: tk.get_balance_sheet())):
-                  try:
-                      df = f()
-                      cols = [str(c)[:10] for c in df.columns] if df is not None else []
-                      rev = df.loc["TotalRevenue"].tolist()[:5] if df is not None and "TotalRevenue" in df.index else None
-                      ocf = df.loc["OperatingCashFlow"].tolist()[:5] if df is not None and "OperatingCashFlow" in df.index else None
-                      print("==", s, nm, cols[:6], "rev", rev, "ocf", ocf, "rows", 0 if df is None else len(df.index), flush=True)
-                  except Exception as e:
-                      print("==", s, nm, "ERR", repr(e)[:150], flush=True)
+          from backend import valuecheck as V
+          K = ["src","ttm_end","ttm_ann","cur","fcur","mc","rev_ttm","om","roic","fcf","p_fcf","netcash","nc_mc","ev_ebitda","cconv","pe","pe5","om5","fcf5","fpe","fpe5","flags"]
+          for s in ["0700.HK","NESN.SW","MC.PA","RR.L","CSL.AX","HEIA.AS","HEN3.DE","1810.HK","CBA.AX","OR.PA","AZN.L","NOVN.SW"]:
+              try:
+                  o = V.one(s, None)
+                  print("==", s, {k: (round(o[k], 3) if isinstance(o.get(k), float) else o.get(k)) for k in K}, flush=True)
+              except Exception as e:
+                  print("== ERR", s, repr(e)[:200], flush=True)
+          PY
           PY
           PY
           PY
