@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "37 8 * * 0"        # sonntags, nach den Fundamentaldaten
+    - cron: "47 18 * * 3"       # mittwochs 19:47 Berlin (Winter): neue Quartalszahlen höchstens 3 Tage alt; Abend-Scan liefert aus
   push:
     branches: [main]
     paths: [backend/valuecheck.py, .github/workflows/valuecheck.yml]
@@ -75,3 +76,45 @@ jobs:
           git add -A
           git -c user.name="kairo-bot" -c user.email="kairo-bot@users.noreply.github.com" commit -q -m "Bewertung $(date +%F)" || exit 0
           git push -q origin kairo-vc
+
+  # 02.01.2027: Sonntags gibt es keinen Abend-Scan – ohne diesen Schritt kam der neue Wochenstand erst Montagnacht in die App.
+  # Der Watchlist-Scan veröffentlicht die App mit der frischen vc.json; gleiche Warteschlange wie der große Scan (nie doppelt).
+  ausliefern:
+    needs: combine
+    if: needs.combine.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { actions: write }
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh workflow run scan_watch.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # 02.01.2027: Prüflauf nach jeder Neuberechnung – öffnet jeden Steckbrief mit den frischen Daten und sucht unsinnige Werte
+  # (NaN, undefined, absurde Prozentzahlen …). Findet er etwas, wird der Lauf rot und listet Aktie und Zeile in der Zusammenfassung.
+  pruefen:
+    needs: combine
+    if: needs.combine.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: |
+          pip install -q playwright==1.55.0
+          python -m playwright install --with-deps chromium > /dev/null || python -m playwright install chromium > /dev/null
+          python tools/app_smoke.py --fetch
+          git fetch -q origin kairo-vc && git show origin/kairo-vc:vc.json > "$RUNNER_TEMP/vc.json"
+      - name: Alle Steckbriefe prüfen
+        run: |
+          set -o pipefail
+          python tools/ui_shot.py --audit --all --vc "$RUNNER_TEMP/vc.json" 2>&1 | tee audit.log
+      - name: Ergebnis
+        if: always()
+        run: |
+          [ -f audit.log ] || exit 0
+          { echo "### Prüflauf Steckbriefe"; grep -m1 "^Prüflauf:" audit.log || echo "Prüflauf nicht beendet";
+            n=$(grep -c "^AUFFÄLLIG\|^FEHLER" audit.log || true)
+            if [ "$n" -gt 0 ]; then echo; echo '```'; grep "^AUFFÄLLIG\|^FEHLER" audit.log | head -200; echo '```'; fi; } >> "$GITHUB_STEP_SUMMARY"
