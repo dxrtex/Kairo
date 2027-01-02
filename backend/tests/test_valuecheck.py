@@ -273,3 +273,18 @@ def test_sec_uralt_wird_verworfen(monkeypatch):
 def test_da_check_hohe_investitionen_ok():
     # Google: Investitionen riesig, Abschreibungen aber > 1 % vom Umsatz → kein Alarm
     assert V.da_check({"ttm": {"rev": 470e9, "capex": 150e9, "da": 25e9, "oi": 160e9}}) == {}
+
+
+def test_ifrs_abbildung(monkeypatch):
+    monkeypatch.setattr(V, "_today", lambda: V._d("2026-10-01"))
+    def r(s, e, v, form="20-F"):
+        return {"start": s, "end": e, "val": v, "filed": e, "form": form}
+    ifr = {"Revenue": {"units": {"EUR": [r("2025-01-01", "2025-12-31", 100.0), r("2025-01-01", "2025-06-30", 48.0, "6-K"), r("2026-01-01", "2026-06-30", 52.0, "6-K")]}},
+           "ProfitLossAttributableToOwnersOfParent": {"units": {"EUR": [r("2025-01-01", "2025-12-31", 10.0)]}},
+           "Borrowings": {"units": {"EUR": [{"end": "2026-06-30", "val": 30.0, "filed": "2026-07-30", "form": "6-K"}]}},
+           "ShorttermBorrowings": {"units": {"EUR": [{"end": "2026-06-30", "val": 5.0, "filed": "2026-07-30", "form": "6-K"}]}},
+           "CashAndCashEquivalents": {"units": {"EUR": [{"end": "2026-06-30", "val": 8.0, "filed": "2026-07-30", "form": "6-K"}]}}}
+    f = V.sec_facts({"ifrs-full": ifr, "us-gaap": {}})
+    assert "ShortTermBorrowings" not in f          # steckt schon in Borrowings
+    s = V.sec_part(f)
+    assert s["fcur"] == "EUR" and s["ttm"]["rev"] == 104.0 and s["bal"]["debt"] == 30.0 and s["bal"]["cash"] == 8.0

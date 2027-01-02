@@ -82,7 +82,7 @@ STOCK = {  # Stichtags-Werte (Bilanz)
     "flc": ("FinanceLeaseLiabilityCurrent",),
     "eq": ("StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
 }
-FORMS = ("10-K", "10-Q", "10-K/A", "10-Q/A", "20-F", "40-F")
+FORMS = ("10-K", "10-Q", "10-K/A", "10-Q/A", "20-F", "40-F", "20-F/A", "6-K", "6-K/A")   # 6-K: Halbjahres-/Quartalsberichte ausländischer Firmen
 
 
 def _today() -> date:                        # eigene Funktion, damit Tests ein festes Datum setzen können
@@ -725,6 +725,33 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         yh["qe"] = sorted([[d, e if e is not None else a] for d, a, e in rows if a is not None])
     except Exception:
         yh["q"] = []
+    # Gewinn je Aktie in Kurswährung und je gehandeltem Papier: Bei manchen ADRs meldet Yahoo die Quartalsgewinne und Schätzungen in
+    # Heimatwährung oder je Originalaktie (2.1.2027: Novo Nordisk KGV 1,6 statt ~11, Takeda 274). Maßstab ist Yahoos eigenes KGV
+    # (Kurs ÷ KGV = Gewinn je Papier in Kurswährung); weicht unsere Summe der letzten 4 Quartale stark ab, wird alles umgerechnet.
+    try:
+        tpe, q = _num(info.get("trailingPE")), yh.get("q") or []
+        t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
+        if tpe and tpe > 0 and yh.get("px") and t4 and t4 > 0:
+            s = yh["px"] / tpe / t4
+            if not .6 <= s <= 1.6 and 1e-4 < s < 1e4:
+                yh["eps_scale"] = round(s, 6)
+                yh["q"] = [[d, a * s] for d, a in q]
+                yh["qe"] = [[d, a * s] for d, a in yh.get("qe") or []]
+    except Exception:
+        pass
+    # Schätzungen getrennt prüfen (können in anderer Einheit kommen als die gemeldeten Quartale): Maßstab Yahoos Forward-KGV
+    try:
+        fpe_y, E = _num(info.get("forwardPE")), yh.get("est") or {}
+        ref = E.get("eps1") or E.get("eps0")
+        if fpe_y and fpe_y > 0 and yh.get("px") and ref and ref > 0:
+            s = yh["px"] / fpe_y / ref
+            if not .5 <= s <= 2 and 1e-4 < s < 1e4:
+                yh["est_scale"] = round(s, 6)
+                for k in ("eps0", "eps1", "eps_prev", "eps1_lo", "eps1_hi", "eps_next4"):
+                    if E.get(k) is not None:
+                        E[k] = E[k] * s
+    except Exception:
+        pass
     try:
         h = tk.history(period="12y", interval="1mo", auto_adjust=False)["Close"].dropna()
         h = h[h.index.day == 1] if len(h) else h
@@ -799,6 +826,59 @@ def yahoo_stmt(tk) -> dict | None:
     return {"src": "Yahoo", "ttm": T, "bal": B, "hist": H, "ttm_end": str(qi.columns[0])[:10] if qi is not None and len(qi.columns) else None}
 
 
+# ------------------------------------------------------------------ IFRS-Berichte bei der SEC (20-F/6-K)
+# Ausländische Firmen mit US-Notierung (Unilever, BAT, HSBC, Rio Tinto, Novo …) melden der SEC nach IFRS. Yahoo hat für diese
+# Papiere keine Berichte (2.1.2027: über 70 große Aktien ohne Zahlen). Die IFRS-Tags werden auf die US-GAAP-Namen abgebildet,
+# dann rechnet derselbe Code (letzte 12 Monate aus Jahr + Halbjahr, Bilanz zum selben Stichtag, Verlauf).
+IFRS_MAP = [   # (US-GAAP-Name, IFRS-Tags in Reihenfolge der Vorliebe)
+    ("Revenues", ("Revenue", "RevenueFromContractsWithCustomers")),
+    ("GrossProfit", ("GrossProfit",)), ("CostOfRevenue", ("CostOfSales",)),
+    ("OperatingIncomeLoss", ("ProfitLossFromOperatingActivities",)),
+    ("NetIncomeLoss", ("ProfitLossAttributableToOwnersOfParent",)), ("ProfitLoss", ("ProfitLoss",)),
+    ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", ("ProfitLossBeforeTax",)),
+    ("IncomeTaxExpenseBenefit", ("IncomeTaxExpenseContinuingOperations",)),
+    ("EarningsPerShareDiluted", ("DilutedEarningsLossPerShare",)),
+    ("NetCashProvidedByUsedInOperatingActivities", ("CashFlowsFromUsedInOperatingActivities",)),
+    ("PaymentsToAcquirePropertyPlantAndEquipment", ("PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment",
+        "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets",
+        "PurchaseOfPropertyPlantAndEquipmentAndIntangibleAssets")),
+    ("ShareBasedCompensation", ("ExpenseFromSharebasedPaymentTransactionsWithEmployees", "ExpenseFromSharebasedPaymentTransactions")),
+    ("DepreciationDepletionAndAmortization", ("DepreciationAndAmortisationExpense", "DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss")),
+    ("Depreciation", ("DepreciationExpense", "DepreciationPropertyPlantAndEquipment")), ("AmortizationOfIntangibleAssets", ("AmortisationExpense", "AmortisationIntangibleAssetsOtherThanGoodwill")),
+    ("WeightedAverageNumberOfDilutedSharesOutstanding", ("AdjustedWeightedAverageShares",)),
+    ("CashAndCashEquivalentsAtCarryingValue", ("CashAndCashEquivalents",)),
+    ("StockholdersEquity", ("EquityAttributableToOwnersOfParent", "Equity")),
+    ("Assets", ("Assets",)),
+    ("OperatingLeaseLiability", ("LeaseLiabilities",)),   # IFRS 16: alle Leasingverträge in der Bilanz – zählen wie bei S&P zu den Schulden
+]
+
+
+def ifrs_as_usgaap(ifr: dict) -> dict:
+    out = {}
+    for us, tags in IFRS_MAP:
+        for tg in tags:
+            if tg in ifr:
+                out[us] = ifr[tg]
+                break
+    if "Borrowings" in ifr:                  # Gesamtschulden; Einzelposten dann nicht zusätzlich zählen
+        out["LongTermDebt"] = ifr["Borrowings"]
+    else:
+        for us, tg in (("LongTermDebtNoncurrent", "LongtermBorrowings"), ("LongTermDebtNoncurrent", "NoncurrentPortionOfNoncurrentBorrowings"),
+                       ("LongTermDebtCurrent", "CurrentPortionOfLongtermBorrowings"), ("ShortTermBorrowings", "ShorttermBorrowings")):
+            if tg in ifr and us not in out:
+                out[us] = ifr[tg]
+    return out
+
+
+def sec_facts(facts: dict) -> dict:
+    """US-GAAP, oder – wenn dort weder Umsatz noch Gewinn stehen – die IFRS-Berichte in US-GAAP-Namen."""
+    us = facts.get("us-gaap") or {}
+    if any(k in us for k in FLOW["rev"] + FLOW["ni"]):
+        return us
+    ifr = facts.get("ifrs-full") or {}
+    return ifrs_as_usgaap(ifr) if ifr else us
+
+
 # ------------------------------------------------------------------ Gegenprobe mit mehreren Quellen
 # Welche Werte hängen an welcher Rohzahl? Ist eine Rohzahl unsicher, fallen diese Werte weg (Kriterium „nicht prüfbar“)
 XC_DROP = {
@@ -819,6 +899,11 @@ def _agree(a, b, tol: float, absmin: float = 0.0) -> bool:
 
 
 def xcheck(sec: dict, yh: dict, mc_rep: float | None, get_stmt) -> dict:
+    # Zeitraum muss passen: Yahoo zeigt die letzten 12 Monate von heute – sind unsere Berichtszahlen älter als 5 Monate
+    # (Halbjahresmelder), wäre ein Unterschied kein Fehler, sondern ein anderer Zeitraum. Dann nur Markierung „Berichte veraltet“.
+    te = sec.get("ttm_end")
+    if te and (_today() - _d(te)).days > 150:
+        return {}
     """Eigene Rohzahlen (SEC) gegen Yahoo-Kennzahlen prüfen; bei Abweichung entscheidet eine dritte Quelle
     (Yahoo-Quartalsberichte). Ergebnis je Rohzahl: [eigen, Yahoo, Yahoo-Berichte, Urteil]; Urteil „ok“ wird nicht gespeichert.
     Urteil „falsch“: beide anderen Quellen stimmen überein, die eigene nicht. „unsicher“: keine zwei Quellen stimmen überein.
@@ -882,14 +967,19 @@ def apply_xcheck(o: dict, xc: dict) -> None:
 
 # ------------------------------------------------------------------ Lauf
 def one(t: str, cik: int | None) -> dict | None:
-    sec = None
+    sec, facts = None, {}
     if cik:
         import requests
         from .earnfast import _sec_ua
         r = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cik):010d}.json", headers=_sec_ua(), timeout=40)
         if r.status_code == 200:
-            sec = sec_part(r.json().get("facts", {}).get("us-gaap", {}))
+            facts = r.json().get("facts", {})
+            us = facts.get("us-gaap") or {}
+            sec = sec_part(us) if any(k in us for k in FLOW["rev"] + FLOW["ni"]) else None
     yh = yahoo_part(t, need_stmt=sec is None)
+    if sec is None and not yh.get("stmt") and facts.get("ifrs-full"):
+        # Auslandsaktie ohne Yahoo-Berichte: IFRS-Originalberichte bei der SEC (Unilever, BAT, Rio Tinto …)
+        sec = sec_part(ifrs_as_usgaap(facts["ifrs-full"]))
     o = derive(sec, yh)
     if sec and o.get("src") == "SEC" and not yh.get("fin"):
         import yfinance as yf
