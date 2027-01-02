@@ -5856,9 +5856,9 @@ const VC_CRIT = [
   ["q", "ROIC in mindestens 4 von 5 Jahren über 15 % (Burggraben)", o => o.fin || !o.roic15 || o.roic15[1] < 4 ? null : o.roic15[0] >= o.roic15[1] - 1],
   ["q", "Eigenkapitalrendite mindestens 10 %", o => !o.fin || o.roe == null ? null : o.roe >= .10],
   ["q", "Aktienanzahl in 3 Jahren höchstens +2 % (keine Verwässerung)", o => o.sh3 == null ? null : o.sh3 <= .02],
-  ["b", "Forward-KGV mindestens 15 % unter dem 5-Jahres-Schnitt", o => o.fpe_vs5 == null ? null : o.fpe_vs5 <= -.15],
-  ["b", "KGV unter dem 5-Jahres-Schnitt", o => o.pe_vs5 == null ? null : o.pe_vs5 < 0],
-  ["b", "Kurs / freier Cashflow unter dem 5-Jahres-Schnitt", o => o.fin ? null : o.pfcf_vs5 != null ? o.pfcf_vs5 < 0 : o.fcf != null && o.fcf <= 0 ? false : null],
+  ["b", "Forward-KGV mindestens 15 % unter dem 5-Jahres-Median", o => o.fpe_vs5 == null ? null : o.fpe_vs5 <= -.15],
+  ["b", "KGV unter dem 5-Jahres-Median", o => o.pe_vs5 == null ? null : o.pe_vs5 < 0],
+  ["b", "Kurs / freier Cashflow unter dem 5-Jahres-Median", o => o.fin ? null : o.pfcf_vs5 != null ? o.pfcf_vs5 < 0 : o.fcf != null && o.fcf <= 0 ? false : null],
   // Banken & Versicherungen: Buchwert ist die zentrale Bewertungsgröße (Feedback 2.1.2027) – KBV im Vergleich zur eigenen Branche
   ["b", "KBV unter dem Branchen-Median (Banken & Versicherungen)", o => { const m = vcMedK(o, "pb"); return !o.fin || !(o.pb > 0) || m == null ? null : o.pb < m; }],
   ["b", "PEG unter 1,5", o => !(o.eps1 > 0) || !(o.fpe_ntm > 0 || o.fpe > 0) ? null : o.eps_g1 != null && o.eps_g1 <= 0 ? false : o.peg != null ? o.peg < 1.5 : null],   // ohne positiven erwarteten Gewinn gibt es kein PEG   // fallender Gewinn: PEG ohne Aussage → nicht erfüllt
@@ -5922,7 +5922,8 @@ function vcScore(o, f) {
   // Gleitender Deckel (Feedback 2.1.2027: „Stau“ – neun Aktien exakt auf 79): Obergrenze = Grenzwert − (100 − Rohwert) / 5, also
   // Rohwert 100 → 79, 88 → 77. Die Rangfolge innerhalb der Gedeckelten bleibt sichtbar, die Obergrenze selbst wird nie überschritten.
   const slide = top => raw == null ? top : Math.round(top - (100 - raw) / 5);
-  const kinds = [cheapLo ? ["cheap", slide(54)] : null, peak ? [grows ? "cyc79" : "cyc54", slide(grows ? 79 : 54)] : null, rich ? ["rich", slide(64)] : null].filter(Boolean);
+  // Vorläufiger Score (zu wenige prüfbare Kriterien) kann nie „Überzeugt“ sein: höchstens 74 (Feedback 2.1.2027)
+  const kinds = [prov ? ["prov", 74] : null, cheapLo ? ["cheap", slide(54)] : null, peak ? [grows ? "cyc79" : "cyc54", slide(grows ? 79 : 54)] : null, rich ? ["rich", slide(64)] : null].filter(Boolean);
   const capK = kinds.length ? kinds.reduce((a, b) => b[1] < a[1] ? b : a) : null;
   const lim = capK ? capK[1] : null, cap = raw != null && lim != null && raw > lim;
   const res = { sus, gap: gap && adjOk, reit, cap, lim, capK: capK && capK[0], peak, rich, fX, fM, raw, R, A, prov, t: cap ? lim : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
@@ -5974,6 +5975,7 @@ const gLbl = (prev, now) => { if (prev == null || now == null) return null;
   if (prev > 0) return "in den Verlust"; if (now > 0) return "Gewinnwende";
   return now > prev ? "Verlust kleiner" : now < prev ? "Verlust größer" : "unverändert"; };
 const gTxt = g => g == null ? "" : typeof g === "string" ? g : Math.abs(g) > 9.99 ? (g > 0 ? "über +999 %" : "unter −999 %") : sgnPct(g, 0);
+const svM = n => `Median ${n && n < 5 ? n : 5} J.`;   // KGV, Forward-KGV, Kurs/FCF: Median statt Mittelwert (robust gegen Hype-Jahre)
 const svN = n => n && n < 5 ? `Ø ${n} J.` : "Ø 5 J.";
 function sheetSec(id, n, title, sub, body, A) {
   const s = A && A.n ? `<span class="sv-hs ${A.y / A.n >= .75 ? "up" : A.y / A.n < .5 ? "down" : ""}">${A.y} von ${A.n} Kriterien</span>` : "";
@@ -6043,7 +6045,7 @@ function sheetHtml(t) {
       o.beat ? `Schätzung geschlagen in <b class="${o.beat[0] / o.beat[1] >= .75 ? "up" : o.beat[0] / o.beat[1] < .5 ? "down" : ""}">${o.beat[0]} von ${o.beat[1]}</b> Quartalen ${Math.abs(o.beat[2]) <= 2 ? ` (Ø ${sgnPct(o.beat[2], 1)})` : ""}` : ""].filter(Boolean).join(" · ")}</div>
     <div class="sv-ln">Umsatz in ${esc(fc)}, Gewinn je Aktie in ${esc(cur)} · Analysten-Konsens von Yahoo Finance</div>
     ${sheetTable(DV, o)}
-    <div class="sv-sub">Forward-KGV der letzten 5 Jahre</div>${svHead()}${svRow("Forward-KGV", "Kurs / erwarteter Gewinn der nächsten 12 Monate", nm(fpe), o.fpe5 ? `${svN(o.fpe5_y)} ${fmt(o.fpe5, 1)}` : "–", svDev(fpe, o.fpe5, 1))}
+    ${!o.fpe5 && !fpe ? `<div class="sv-ln muted">Forward-KGV: noch keine Historie und kein erwarteter Gewinn – der Vergleich mit den Vorjahren entfällt.</div>` : `<div class="sv-sub">Forward-KGV der letzten 5 Jahre</div>${svHead()}${svRow("Forward-KGV", "Kurs / erwarteter Gewinn der nächsten 12 Monate", nm(fpe), o.fpe5 ? `${svM(o.fpe5_y)} ${fmt(o.fpe5, 1)}` : "noch keine Historie", svDev(fpe, o.fpe5, 1))}`}
     ${vcPeChart(ser, o.fpe5, fpe)}${sheetCrit(S, "f")}`;
   // 2 Qualität
   const ro5 = (L => L.length >= 3 ? L.reduce((s, x) => s + x, 0) / L.length : null)((H.roic || []).filter(x => x != null).slice(-5));
@@ -6059,16 +6061,16 @@ function sheetHtml(t) {
       ${sheetCrit(S, "q")}`;
   // 3 Bewertung
   const [md, mdl] = vcMed(o);
-  const b3 = `${svHead()}${svRow("KGV", `letzte 12 Monate, bereinigt${f.pe > 0 && Math.abs(f.pe / (o.pe || f.pe) - 1) > .15 ? ` · nach Rechnungslegung ${fmt(f.pe, 1)}` : ""}`, o.pe ? nm(o.pe) : f.pe != null && f.pe <= 0 ? `<span class="down">Verlust</span>` : "–", o.pe5 ? `${svN(o.pe5_y)} ${fmt(o.pe5, 1)}` : "–", svDev(o.pe, o.pe5, 1))}
-    ${svRow("Forward-KGV", `nächste 12 Monate${md.fpe ? ` · ${mdl} ${fmt(md.fpe, 1)}` : ""}`, nm(fpe), o.fpe5 ? `${svN(o.fpe5_y)} ${fmt(o.fpe5, 1)}` : "–", svDev(fpe, o.fpe5, 1))}
+  const b3 = `${svHead()}${svRow("KGV", `letzte 12 Monate, bereinigt${f.pe > 0 && Math.abs(f.pe / (o.pe || f.pe) - 1) > .15 ? ` · nach Rechnungslegung ${fmt(f.pe, 1)}` : ""}`, o.pe ? nm(o.pe) : f.pe != null && f.pe <= 0 ? `<span class="down">Verlust</span>` : "–", o.pe5 ? `${svM(o.pe5_y)} ${fmt(o.pe5, 1)}` : "–", svDev(o.pe, o.pe5, 1))}
+    ${svRow("Forward-KGV", `nächste 12 Monate${md.fpe ? ` · ${mdl} ${fmt(md.fpe, 1)}` : ""}`, nm(fpe), o.fpe5 ? `${svM(o.fpe5_y)} ${fmt(o.fpe5, 1)}` : "–", svDev(fpe, o.fpe5, 1))}
     ${!o.fin && o.pe_vs5 == null && o.ev_ebitda > 0 && vcMedK(o, "ev_ebitda") != null ? svRow("EV/EBITDA", "Unternehmenswert / EBITDA · ersatzweise, keine KGV-Historie", nm(o.ev_ebitda, 1), `Branche ${fmt(vcMedK(o, "ev_ebitda"), 1)}`, svDev(o.ev_ebitda, vcMedK(o, "ev_ebitda"), 1)) : ""}
     ${!o.fin && !(o.fpe_ntm > 0 || o.fpe > 0) && vcPs(o) != null && vcPsMed(o) != null ? svRow("Kurs / Umsatz (KUV)", "Börsenwert / Umsatz · ersatzweise, kein erwarteter Gewinn", nm(vcPs(o), 1), `Branche ${fmt(vcPsMed(o), 1)}`, svDev(vcPs(o), vcPsMed(o), 1)) : ""}
-    ${o.fin ? "" : svRow("Kurs / freier Cashflow", [o.fcf_yield && o.fcf_yield < 1 ? `FCF-Rendite ${pct(o.fcf_yield, 1)}` : "", md.p_fcf ? `${mdl} ${fmt(md.p_fcf, 1)}` : ""].filter(Boolean).join(" · "), o.p_fcf ? nm(o.p_fcf) : o.fcf != null && o.fcf <= 0 ? `<span class="down">negativ</span>` : "–", o.pfcf5 ? `${svN(o.pfcf5_n)} ${fmt(o.pfcf5, 1)}` : "–", svDev(o.p_fcf, o.pfcf5, 1))}
+    ${o.fin ? "" : svRow("Kurs / freier Cashflow", [o.fcf_yield && o.fcf_yield < 1 ? `FCF-Rendite ${pct(o.fcf_yield, 1)}` : "", md.p_fcf ? `${mdl} ${fmt(md.p_fcf, 1)}` : ""].filter(Boolean).join(" · "), o.p_fcf ? nm(o.p_fcf) : o.fcf != null && o.fcf <= 0 ? `<span class="down">negativ</span>` : "–", o.pfcf5 ? `${svM(o.pfcf5_n)} ${fmt(o.pfcf5, 1)}` : "–", svDev(o.p_fcf, o.pfcf5, 1))}
     ${svRow("PEG", "Forward-KGV / Gewinnwachstum p. a. · Kriterium unter 1,5", o.peg ? nm(o.peg, 2) : "–", o.peg5 ? `${svN(o.peg5_n)} ${fmt(o.peg5, 2)}` : "–", svDev(o.peg, o.peg5, 1))}
     ${sheetCrit(S, "b")}`;
   // 4 Urteil
   const B = S.A.b || { y: 0, n: 0 }, br = B.n ? B.y / B.n : null;
-  const val = br == null ? "" : br >= .75 ? ["Verhältnismäßig günstig", "up"] : br >= .5 ? ["Fair bewertet", ""] : ["Verhältnismäßig teuer", "down"];
+  const val = br == null ? "" : br >= .75 ? ["günstig", "up"] : br >= .5 ? ["fair", ""] : ["teuer", "down"];   // kurz – das Fazit darunter formuliert aus
   const devs = [["Forward-KGV", o.fpe_vs5], ["KGV", o.pe_vs5], ["Kurs/FCF", o.fin ? null : o.pfcf_vs5], ["PEG", o.peg_vs5]].filter(x => x[1] != null).map(([l, v]) => `${l} ${sgnPct(v, 0)}`).join(", ");
   const warn = [];
   if (br >= .5 && ((o.eps_g1 != null && o.eps_g1 < 0) || (o.eps_rev90 != null && o.eps_rev90 <= -.03))) warn.push("Günstig, aber die Gewinnerwartung sinkt – mögliche Value-Falle: Der Markt preist schwächere Zahlen ein.");
@@ -6080,6 +6082,7 @@ function sheetHtml(t) {
   if (S.cap && S.capK === "cyc79") warn.push(`Zykliker-Risiko beachten – Score auf ${S.lim} begrenzt (sonst ${S.raw}): Die operative Marge liegt ${omPP(o)}. Weil die Analysten weiter ${sgnPct(o.eps_g1, 0)} Gewinnwachstum erwarten und die Schätzungen nicht sinken, gilt das noch nicht als Gewinn-Hochpunkt – aber ein Rückgang der Marge würde das KGV schnell verteuern.`);
   else if (S.cap && S.capK === "cyc54") warn.push(`Score auf ${S.lim} begrenzt (sonst ${S.raw}): Die operative Marge liegt ${omPP(o)} und der Gewinn wächst kaum noch${o.eps_rev90 < 0 ? " bzw. die Schätzungen sinken" : ""} – typisch für den Gewinn-Hochpunkt. Ein niedriges KGV ist dann kein echter Rabatt.`);
   else if (S.cap && S.capK === "rich") warn.push(`Score auf ${S.lim} begrenzt (sonst ${S.raw}): Das Forward-KGV von ${fmt(S.fX, 1)} ist ${fmt(S.fX / S.fM, 1)}-mal so hoch wie der Branchen-Median (${fmt(S.fM, 1)}). Günstiger als die eigene Vergangenheit heißt hier nicht günstig – die Erwartungen sind schon hoch eingepreist.`);
+  else if (S.cap && S.capK === "prov") warn.push(`Score auf 74 begrenzt (sonst ${S.raw}): Mit so wenigen prüfbaren Kriterien gilt eine Aktie nie als „überzeugend“ – erst wenn die fehlenden Zahlen vorliegen.`);
   else if (S.cap) warn.push(`Score auf ${S.lim} begrenzt: Nur ${B.y} von ${B.n} Bewertungskriterien erfüllt – ohne Bewertung wären es ${S.raw}. Eine teure Aktie gilt nie als „überzeugend“.`);
   if (S.cap && S.peak) { /* Zykliker-Hinweis steht schon oben */ }
   else if (vcCyc(o, DV) && o.om != null && o.om5 > 0 && o.om / o.om5 - 1 >= .25) warn.push(`Zykliker am möglichen Gewinn-Hoch: Die operative Marge liegt ${omPP(o)}. Bei schwankenden Gewinnen ist das KGV oft genau am Hochpunkt am niedrigsten – danach sinken die Gewinne.`);
@@ -6098,24 +6101,24 @@ function sheetHtml(t) {
   let head = br == null ? "" : br >= .75 ? (dent ? "Historischer Rabatt mit Gewinn-Delle" : strong ? "Historischer Rabatt bei starkem Wachstum" : Fr != null && Fr < .5 ? "Günstig – aber schwache Aussichten" : "Historischer Rabatt")
     : br >= .5 ? (Qr >= .75 ? "Qualität zum fairen Preis" : "Fair bewertet, ohne klaren Vorteil") : (Fr >= .75 && Qr >= .75 ? "Starkes Geschäft, aber teuer bezahlt" : "Teuer ohne Ausgleich");
   const nfy = ((DV.fy || {}).e || [])[1], nfyL = nfy && nfy.y ? `Umsatz Geschäftsjahr ${nfy.y}e` : "Umsatz nächstes Geschäftsjahr";
-  const facts = [S.cap && S.peak && o.om5 > 0 ? `Marge ${pct(o.om, 1)} statt ${svN(o.om5_n)} ${pct(o.om5, 1)}` : "", fpe && o.fpe5 ? `Forward-KGV ${pct(Math.abs(fpe / o.fpe5 - 1), 0)} ${fpe < o.fpe5 ? "unter" : "über"} dem 5-Jahres-Schnitt` : "",
+  const facts = [S.cap && S.peak && o.om5 > 0 ? `Marge ${pct(o.om, 1)} statt ${svN(o.om5_n)} ${pct(o.om5, 1)}` : "", fpe && o.fpe5 ? `Forward-KGV ${pct(Math.abs(fpe / o.fpe5 - 1), 0)} ${fpe < o.fpe5 ? "unter" : "über"} dem 5-Jahres-Median` : "",
     ...fyGrowth(DV, o, nfyL),
     !o.fin && o.fcf_m != null ? `freier Cashflow ${pct(o.fcf_m, 0)} vom Umsatz` : o.fin && o.roe != null ? `Eigenkapitalrendite ${pct(o.roe, 0)}` : ""].filter(Boolean);
   if (S.cap && S.capK === "cyc79" && br >= .5) head = "Günstig mit Zykliker-Risiko";
   else if (S.cap && S.capK === "cyc54" && br >= .5) head = "Vorsicht trotz günstigem KGV";
   else if (S.cap && S.capK === "rich") head = "Stark, aber absolut teuer";
-  else if (S.cap && br >= .5) head = "Zu wenig Bewertungsvorteil";
+  else if (S.cap && S.capK !== "prov" && br >= .5) head = "Zu wenig Bewertungsvorteil";
   const fazit = head && S.t != null ? `<div class="sv-fz"><b>${esc(head)}:</b> ${esc(facts.join(", "))}.</div>` : "";
   const calc = S.t != null ? `<div class="sv-calc">${["f", "q", "b"].map(a => `${VC_AREA[a]} ${S.A[a].y}/${S.A[a].n}`).join(" · ")} → (${["f", "q", "b"].map(a => pct(S.A[a].y / S.A[a].n, 0)).join(" + ")}) / 3 = ${S.raw}${S.cap ? ` → begrenzt auf ${S.lim}` : ""}</div>` : "";
   const bar = a => { const s = S.A[a]; return `<div class="sv-ub"><span>${VC_AREA[a]}</span><i><em style="width:${s && s.n ? (s.y / s.n * 100).toFixed(0) : 0}%"></em></i><b>${s && s.n ? `${s.y} / ${s.n}` : "–"}</b></div>`; };
-  const b4 = `<div class="sv-u"><div class="sv-us ${gc}"><b>${S.t ?? "–"}</b><small>von 100</small></div><div class="sv-ut"><b class="${gc}">${gl}</b><span>${S.y} von ${S.n} prüfbaren Kriterien erfüllt${(rk => rk ? ` · Platz ${fmt(rk.i, 0)} von ${fmt(rk.n, 0)} in der Rangliste` : "")(vcRank(t))}</span>${val ? `<span>Bewertung: <b class="${val[1]}">${val[0]}</b>${devs ? ` – gegenüber dem eigenen 5-Jahres-Schnitt ${devs}` : ""}</span>` : ""}</div></div>
+  const b4 = `<div class="sv-u"><div class="sv-us ${gc}"><b>${S.t ?? "–"}</b><small>von 100</small></div><div class="sv-ut"><b class="${gc}">${gl}</b><span>${S.y} von ${S.n} prüfbaren Kriterien erfüllt${(rk => rk ? ` · Platz ${fmt(rk.i, 0)} von ${fmt(rk.n, 0)} in der Rangliste` : "")(vcRank(t))}</span>${val ? `<span>Einstufung Bewertung: <b class="${val[1]}">${val[0]}</b>${devs ? ` · gegenüber dem eigenen 5-Jahres-Median ${devs}` : ""}</span>` : ""}</div></div>
     ${fazit}<div class="sv-ubs">${bar("f")}${bar("q")}${bar("b")}</div>${calc}
     ${warn.length ? `<div class="vc-warn">${warn.map(x => `<div><i class="vdot y"></i>${esc(x)}</div>`).join("")}</div>` : ""}
     <details class="vc-how"><summary>Alle Kriterien</summary>${["f", "q", "b"].map(a => `<div class="sv-sub">${VC_AREA[a]}</div>${sheetCrit(S, a)}`).join("")}</details>
     <details class="vc-how"><summary>So rechnet Kairo</summary><ul>
       <li><b>Score:</b> Anteil der erfüllten festen Kriterien; Forecast, Qualität und Bewertung zählen je ein Drittel. Fehlt eine Zahl, ist das Kriterium nicht prüfbar und zählt nicht; einen Score gibt es nur mit mindestens 3 prüfbaren Kriterien im Forecast, 4 in der Qualität und 3 in der Bewertung. Ist weniger als die Hälfte der Bewertungskriterien erfüllt oder steht eine zyklische Firma am Gewinn-Hoch, liegt die Obergrenze bei 54; wächst der Zykliker weiter zweistellig, bei 79; ist das Forward-KGV über 40 und über dem 2,5-Fachen der Branche, bei 64. Die Grenze gleitet mit dem Rohwert (Grenze − (100 − Rohwert) / 5), damit die Rangfolge erhalten bleibt. REITs bekommen keinen Score. Ab 75 „überzeugt“, ab 55 „gemischt“. Bei gleichem Score sortiert der Screener nach dem größten Abschlag zum 5-Jahres-Forward-KGV.</li>
       <li><b>Bewertung:</b> „verhältnismäßig günstig“, wenn mindestens 3 von 4 Bewertungskriterien erfüllt sind – gemessen an der eigenen Vergangenheit der Aktie, nicht am Markt.</li>
-      <li><b>5-Jahres-Schnitt:</b> Mittelwert der letzten 5 Geschäftsjahre (Marge, Cashflow, Net Cash, ROIC, Kurs/FCF, PEG) bzw. der letzten 60 Monate (KGV, Forward-KGV). Liegen nur 3–4 Jahre vor, steht „Ø 3 J.“ / „Ø 4 J.“.</li>
+      <li><b>5-Jahres-Vergleich:</b> Für KGV, Forward-KGV und Kurs/FCF zählt der Median (robust gegen einzelne Hype-Jahre), für Marge, Cashflow, Net Cash, ROIC und PEG der Mittelwert – der letzten 5 Geschäftsjahre bzw. der letzten 60 Monate (KGV, Forward-KGV). Liegen nur 3–4 Jahre vor, steht „Ø 3 J.“ / „Ø 4 J.“.</li>
       <li><b>KGV:</b> Kurs / bereinigter Gewinn je Aktie der letzten 4 Quartale. <b>Forward-KGV:</b> Kurs / erwarteter Gewinn der nächsten 12 Monate; der 5-Jahres-Schnitt wird mit dem Analysten-Konsens kurz vor jeder Quartalsmeldung nachgebildet (sonst mit dem tatsächlich erzielten Gewinn), weil historische Jahresschätzungen nicht kostenlos zu haben sind.</li>
       <li><b>Kurs/FCF:</b> Börsenwert / freier Cashflow (operativer Cashflow − Investitionen); für die Vorjahre mit dem Kurs am Ende des Geschäftsjahres. <b>PEG:</b> Forward-KGV / Gewinnwachstum pro Jahr (letztes bis nächstes Geschäftsjahr).</li>
       <li><b>Cash Conversion:</b> freier Cashflow / Nettogewinn der letzten 12 Monate. Unter 80 % heißt: Ein Teil des Gewinns kommt nicht als Geld an (z. B. Forderungen, aktivierte Kosten). Firmen mit hohen Wachstumsinvestitionen liegen zeitweise darunter.</li>
@@ -11746,8 +11749,12 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.310";
-const APP_NEWS = [["2027.01.310", "Feinere Rangliste", [
+const APP_VER = "2027.01.311";
+const APP_NEWS = [["2027.01.311", "Robustere Vergleiche", [
+  ["Median statt Durchschnitt", "KGV, Forward-KGV und Kurs/FCF werden mit dem 5-Jahres-Median verglichen – ein einzelnes Hype-Jahr (z. B. KGV 90 in 2021) lässt eine Aktie nicht mehr künstlich günstig wirken."],
+  ["Vorläufig heißt nie „Überzeugt“", "Ein vorläufiger Score (zu wenige prüfbare Kriterien) ist höchstens 74."],
+  ["Aufgeräumtes Urteil", "Kurze Einstufung ohne Wortdopplung; fehlt jede Forward-KGV-Historie, steht ein Einzeiler statt eines leeren Blocks."]]],
+ ["2027.01.310", "Feinere Rangliste", [
   ["Gleitende Obergrenzen", "Die Deckel für Zykliker (79/54) und absolut teure Aktien (64) gleiten jetzt mit dem Rohwert: Nvidia 78, Micron 77, Samsung 79 – statt neun Aktien exakt auf 79. Die Grenze selbst wird nie überschritten."]]],
  ["2027.01.309", "Verlust-Aktien ohne Rechenfehler", [
   ["Mehr Minus ist schlechter", "Bei negativen Werten (z. B. Cashflow −12,4 Mrd. gegen Ø −0,7 Mrd.) zeigt der Vergleich jetzt korrekt „darunter“ in Rot – vorher stand fälschlich „darüber“ in Grün."],

@@ -442,6 +442,12 @@ def _mean5(L: list):
     return (statistics.fmean(v), len(v)) if len(v) >= 3 else (None, 0)
 
 
+def _med5(L: list):
+    """Median der letzten 5 Geschäftsjahre mit Wert (mindestens 3) → (Median, Anzahl Jahre)."""
+    v = [x for x in (L or []) if x is not None][-5:]
+    return (statistics.median(v), len(v)) if len(v) >= 3 else (None, 0)
+
+
 def _vs(now, ref):
     """Abweichung vom 5-Jahres-Schnitt in Prozent – nur wenn beide dasselbe Vorzeichen haben (sonst nicht sinnvoll)."""
     if now is None or ref is None or ref == 0 or (now > 0) != (ref > 0):
@@ -483,7 +489,7 @@ def five_year(out: dict, src: dict, yh: dict, fx: float) -> dict:
         if h:
             r["pe5_y"] = 3
     if h:
-        r["pe5"], r["pe_vs5"] = h["avg"], _vs(r["pe"], h["avg"])
+        r["pe5"], r["pe_vs5"] = h["med"], _vs(r["pe"], h["med"])   # Median: robust gegen einzelne Hype-Jahre
     # Kurs / freier Cashflow je Geschäftsjahr: Börsenwert am Jahresende (Kurs × Aktienanzahl; Aktiensplits ausgeklammert)
     sh, mc = H.get("sh") or [None] * len(ends), yh.get("mc")
     shl = next((x for x in reversed(sh) if x), None)
@@ -495,7 +501,7 @@ def five_year(out: dict, src: dict, yh: dict, fx: float) -> dict:
             pf.append(mc * P[i] / px * s / (f * fx))
         else:
             pf.append(None)
-    m, n = _mean5([x for x in pf if x is None or x < 500])
+    m, n = _med5([x for x in pf if x is None or x < 500])
     if m is not None:
         r["pfcf5"], r["pfcf5_n"], r["pfcf_vs5"] = round(m, 2), n, _vs(out.get("p_fcf"), m)
     # PEG je Geschäftsjahr: Kurs am Jahresende ÷ Gewinn des Folgejahres, geteilt durch das Gewinnwachstum p. a. über 2 Jahre
@@ -572,12 +578,12 @@ def derive(sec: dict | None, yh: dict) -> dict:
     for yrs in (5, 10):
         h = fwd_pe_history(yh.get("pxm"), q, e4, yrs)
         if h:
-            out[f"fpe{yrs}"] = h["avg"]
+            out[f"fpe{yrs}"] = h["med"]
             out["fpe_ser"] = h["ser"]                 # Verlauf für den Chart (wie TIKR/Koyfin): 10 Jahre, sonst 5
     if not out.get("fpe5"):
         h = fwd_pe_history(yh.get("pxm"), q, e4, 3)
         if h:
-            out["fpe5"], out["fpe5_y"], out["fpe_ser"] = h["avg"], 3, h["ser"]
+            out["fpe5"], out["fpe5_y"], out["fpe_ser"] = h["med"], 3, h["ser"]
     if out["fpe_ntm"] and out.get("fpe5"):
         out["fpe_vs5"] = round(out["fpe_ntm"] / out["fpe5"] - 1, 4)
     # ohne gemeldete Investitionen kein freier Cashflow (sonst würde der operative Cashflow als FCF gelten – Eli Lilly 1.1.2027)
