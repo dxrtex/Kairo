@@ -737,7 +737,16 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
                 yh["eps_scale"] = round(s, 6)
                 yh["q"] = [[d, a * s] for d, a in q]
                 yh["qe"] = [[d, a * s] for d, a in yh.get("qe") or []]
-                E = yh.get("est") or {}
+    except Exception:
+        pass
+    # Schätzungen getrennt prüfen (können in anderer Einheit kommen als die gemeldeten Quartale): Maßstab Yahoos Forward-KGV
+    try:
+        fpe_y, E = _num(info.get("forwardPE")), yh.get("est") or {}
+        ref = E.get("eps1") or E.get("eps0")
+        if fpe_y and fpe_y > 0 and yh.get("px") and ref and ref > 0:
+            s = yh["px"] / fpe_y / ref
+            if not .5 <= s <= 2 and 1e-4 < s < 1e4:
+                yh["est_scale"] = round(s, 6)
                 for k in ("eps0", "eps1", "eps_prev", "eps1_lo", "eps1_hi", "eps_next4"):
                     if E.get(k) is not None:
                         E[k] = E[k] * s
@@ -830,7 +839,9 @@ IFRS_MAP = [   # (US-GAAP-Name, IFRS-Tags in Reihenfolge der Vorliebe)
     ("IncomeTaxExpenseBenefit", ("IncomeTaxExpenseContinuingOperations",)),
     ("EarningsPerShareDiluted", ("DilutedEarningsLossPerShare",)),
     ("NetCashProvidedByUsedInOperatingActivities", ("CashFlowsFromUsedInOperatingActivities",)),
-    ("PaymentsToAcquirePropertyPlantAndEquipment", ("PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment")),
+    ("PaymentsToAcquirePropertyPlantAndEquipment", ("PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment",
+        "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets",
+        "PurchaseOfPropertyPlantAndEquipmentAndIntangibleAssets")),
     ("ShareBasedCompensation", ("ExpenseFromSharebasedPaymentTransactionsWithEmployees", "ExpenseFromSharebasedPaymentTransactions")),
     ("DepreciationDepletionAndAmortization", ("DepreciationAndAmortisationExpense", "DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss")),
     ("Depreciation", ("DepreciationExpense", "DepreciationPropertyPlantAndEquipment")), ("AmortizationOfIntangibleAssets", ("AmortisationExpense", "AmortisationIntangibleAssetsOtherThanGoodwill")),

@@ -17,8 +17,8 @@ jobs:
           from backend.earnfast import ciks
           from backend import valuecheck as V
           cm = ciks()
-          K = ("src","ttm_end","fcur","mc","rev_ttm","ni_ttm","fcf","netcash","om","p_fcf","pe","fpe_ntm","ev_ebitda","fpe5","pe5","pfcf5","om5","xc","fl")
-          for tk in ["UL","BTI","RIO","SNY","TAK","DEO","BHP","NGG","HSBC","SAP","ASML","TSM","NVO","SHEL"]:
+          K = ("src","ttm_end","fcur","mc","rev_ttm","ni_ttm","fcf","netcash","om","p_fcf","pe","fpe_ntm","ev_ebitda","fpe5","pe5","pfcf5","om5","xc","fl","fpe")
+          for tk in ["UL","BTI","RIO","TAK","NGG","NVO","TSM","SAP","TM","SONY","BABA","AZN","GSK","MSFT","NVDA"]:
               try:
                   o = V.one(tk, cm.get(tk))
                   print("==", tk, {k: (round(o[k]/1e9,2) if k in ("mc","rev_ttm","ni_ttm","fcf","netcash") and isinstance(o.get(k),(int,float)) else o.get(k)) for k in K}, flush=True)
