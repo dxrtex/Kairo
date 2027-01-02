@@ -144,6 +144,8 @@ async def audit(url: str) -> list[str]:
                 lines = [line.strip()[:160] for line in txt.split("\n") if bad.search(line)][:4]
                 print("AUFFÄLLIG", t, "|", " || ".join(lines), flush=True)
         print(f"Prüflauf: {len(L)} Steckbriefe, {hits} auffällig", flush=True)
+        if hits:
+            errs.append(f"{hits} von {len(L)} Steckbriefen auffällig (Zeilen AUFFÄLLIG oben)")
         await b.close()
     return errs
 
@@ -161,6 +163,8 @@ def extra() -> None:
             except Exception as exc:
                 print("Laden", f.name, exc)
     for rel in ("vc.json",):
+        if "--vc" in sys.argv:                      # frisch berechneter Stand (Branch kairo-vc) statt der veröffentlichten Datei
+            (SITE / "data" / rel).write_bytes(Path(sys.argv[sys.argv.index("--vc") + 1]).read_bytes()); continue
         try:
             (SITE / "data" / rel).write_bytes(urllib.request.urlopen(LIVE + rel, timeout=60).read())
         except Exception as exc:
