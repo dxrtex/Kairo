@@ -6296,7 +6296,7 @@ function scrPreset(k) { const b = { reg: (state.scf || {}).reg || "" };
     : k === "elite" ? { ...b, mm_v_sc: "79|", mm_v_eg1: "15|", mm_v_r90: "0|", mm_v_vs5: "|-15", mm_v_peg: "|1,2", mm_v_roic: "15|" }   // 31.12.2026: Score aus den festen Kriterien des Steckbriefs (Bereich 4)
     : k === "qual" ? { ...b, fsf: "20", pe: "lo" } : k === "divs" ? { ...b, dy: ".03", fde: "100" } : k === "grow" ? { ...b, frg: ".2", fpm: "0" } : b;
   if (["qual", "divs", "grow", "qv", "rank", "elite", "kaw"].includes(k)) state.scs = k === "divs" ? { k: "dy", asc: false } : k === "qv" || k === "rank" || k === "elite" || k === "kaw" ? { k: "v_sc", asc: false } : { k: "sf", asc: false };
-  if (k === "kaw") { state.scCols = ["v_sc", "mc", "v_fpe", "v_vs5", "v_eg1", "v_roic", "v_why"]; state.scfPre = k; scrMore = 0; save(); render(); return; }
+  if (k === "kaw") { state.scfPre = k; scrMore = 0; save(); render(); return; }
   if (k === "qv" || k === "rank" || k === "elite") state.scCols = SCR_VIEWS.find(v => v[0] === "qv")[2].slice(); state.scfPre = k; scrMore = 0; save(); render(); }
 function screenerHtml() {
   if (!searchIdx) { loadSearch(); return `<div class="note" style="margin:14px 2px">Aktienliste lädt …</div>`; }
@@ -6304,7 +6304,7 @@ function screenerHtml() {
   const list0 = scrRows().sort((a, b) => { const x = scrVal(a, S.k), y = scrVal(b, S.k); if (x == null) return 1; if (y == null) return -1; const c = typeof x === "string" ? x.localeCompare(y) : x - y; return S.asc ? c : -c; });
   const list = F.kaw ? kawCap(list0) : list0;
   const sel = (k, opts, lbl) => `<label class="scr-f"><span>${lbl}</span><select data-scf="${k}">${opts.map(([v, l]) => `<option value="${v}"${String(F[k] || "") === String(v) ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
-  const COLS = SCR_DEF.map(k => SCR_COLS.find(c => c[0] === k)).filter(Boolean).map(([k, l]) => [k, SCR_LBL[k] || l]);
+  const COLS = (F.kaw ? ["n", "v_sc", "mc", "v_fpe", "v_vs5", "v_eg1", "v_why"] : SCR_DEF).map(k => SCR_COLS.find(c => c[0] === k)).filter(Boolean).map(([k, l]) => [k, SCR_LBL[k] || l]);
   const vCur = (SCR_VIEWS.find(([, , c]) => JSON.stringify(c) === JSON.stringify(state.scCols && state.scCols.length ? state.scCols : null)) || [""])[0];
   const views = `<div class="hm-seg scr-views" role="tablist" aria-label="Ansicht">${SCR_VIEWS.filter(([k]) => fd || !["val", "prof", "bal", "sm"].includes(k)).map(([k, l]) => `<button role="tab" class="${k === vCur ? "on" : ""}" data-scrview="${k}">${l}</button>`).join("")}${vCur ? "" : `<button class="on" data-scrco>Eigene</button>`}</div>`;
   const nx = (v, d = 1) => v == null ? `<span class="muted">–</span>` : v > 0 ? fmt(v, d) : `<span class="muted">neg.</span>`, big = v => v == null ? `<span class="muted">–</span>` : `<span class="${v < 0 ? "down" : ""}">${fmtCap(Math.abs(v)).replace(" $", "")}</span>`;
