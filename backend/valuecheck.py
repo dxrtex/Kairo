@@ -68,12 +68,15 @@ STOCK = {  # Stichtags-Werte (Bilanz)
     "lti": ("MarketableSecuritiesNoncurrent", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent", "HeldToMaturitySecuritiesNoncurrent", "DebtSecuritiesNoncurrent"),
     # Anleihen/Kredite: manche Firmen nutzen „Notes“-Tags statt LongTermDebt (1.1.2027 per Gegenprobe gefunden: Teva 12,7 Mrd.,
     # Applied Digital 6,3 Mrd., Urban Edge 1,6 Mrd. fehlten)
-    "ltd": ("LongTermDebtNoncurrent", "LongTermNotesAndLoans", "LongTermNotesPayable"),
-    "ltdc": ("LongTermDebtCurrent", "NotesPayableCurrent", "DebtCurrent"),
+    # Wandelanleihen, Kreditlinien, Senior Notes als Ersatz, wenn der Haupt-Tag an diesem Stichtag fehlt (2.1.2027 per Gegenprobe:
+    # DraftKings, AST SpaceMobile, PTC, Five9 u. a.)
+    "ltd": ("LongTermDebtNoncurrent", "LongTermNotesAndLoans", "LongTermNotesPayable", "ConvertibleDebtNoncurrent", "ConvertibleNotesPayable",
+            "SeniorNotes", "LongTermLineOfCredit", "LongTermDebtAndCapitalLeaseObligationsNoncurrent"),
+    "ltdc": ("LongTermDebtCurrent", "NotesPayableCurrent", "DebtCurrent", "ConvertibleDebtCurrent", "ConvertibleNotesPayableCurrent"),
     "ltdcl": ("LongTermDebtAndCapitalLeaseObligations",),          # Schulden inkl. Finanzierungsleasing (dann nicht doppelt zählen)
     "ltdclc": ("LongTermDebtAndCapitalLeaseObligationsCurrent",),
     "ltd_all": ("LongTermDebt", "NotesAndLoansPayable", "NotesPayable"),
-    "std": ("ShortTermBorrowings", "CommercialPaper"),
+    "std": ("ShortTermBorrowings", "CommercialPaper", "LineOfCredit", "FloorPlanNotesPayable"),   # Floor-Plan: Händlerfinanzierung (Autohäuser)
     "opl": ("OperatingLeaseLiability",),
     "opln": ("OperatingLeaseLiabilityNoncurrent",),
     "oplc": ("OperatingLeaseLiabilityCurrent",),

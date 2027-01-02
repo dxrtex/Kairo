@@ -1,0 +1,36 @@
+name: vc probe (temporär)
+on:
+  push:
+    branches: [claude/feinschliff]
+    paths: [backend/valuecheck.py, .github/workflows/vc_probe.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: |
+          python - <<'PY'
+          import time
+          from backend.earnfast import ciks
+          from backend import valuecheck as V
+          cm = ciks()
+          ok = bad = 0
+          for tk in ["ALNY","ASTS","AVA","BAX","BJ","DKNG","FIVN","JAZZ","JOE","KD","MAC","PAG","PL","PLSE","PTC","ADBE","AXP","MSFT","NVDA","AAPL","GOOGL","KO","CAT","LLY"]:
+              try:
+                  o = V.one(tk, cm.get(tk))
+              except Exception as e:
+                  print("== ERR", tk, e, flush=True); continue
+              x = o.get("xc")
+              bad += bool(x); ok += not x
+              print("==", tk, "netcash", round((o.get("netcash") or 0)/1e9, 2), "xc", {k: [round(a/1e9, 2) if isinstance(a, (int, float)) else a for a in v] for k, v in (x or {}).items()}, flush=True)
+              time.sleep(0.5)
+          print("== SUMME ok", ok, "abweichend", bad, flush=True)
+          PY
+          PY
+          PY
+          PY
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
