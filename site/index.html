@@ -6179,7 +6179,7 @@ function searchHtml() {
 }
 
 // ---------- Screener über alle Aktien (Runde 13.11., wie Finviz): frei filtern und sortieren – unabhängig von der Kairo-Regel ----------
-const SCR_PRE = [["", "Alle"], ["rank", "Rangliste nach Score"], ["elite", "Elite: Score, Wachstum und Rabatt"], ["qv", "Score ab 60"], ["hi52", "Nahe 52-W-Hoch"], ["os", "Überverkauft (RSI < 30)"], ...(STRAT_OFF ? [] : [["mom", "Starkes Momentum"]]), ["pull", "Rücksetzer im Aufwärtstrend"], ["earn", "Zahlen in 14 Tagen"], ["ins", "Insider kaufen"], ...(STRAT_OFF ? [] : [["k9", SWING_OFF ? "Strategie ab 6/8" : "Kairo ab 9/11"]]), ["qual", "Qualität günstig"], ["divs", "Dividenden-Stars"], ["grow", "Starkes Wachstum"]];
+const SCR_PRE = [["", "Alle"], ["qa", "Top-Qualität (Liste A)"], ["qb", "Top-Qualität im Angebot (Liste B)"], ["rank", "Rangliste nach Score"], ["elite", "Elite: Score, Wachstum und Rabatt"], ["qv", "Score ab 60"], ["hi52", "Nahe 52-W-Hoch"], ["os", "Überverkauft (RSI < 30)"], ...(STRAT_OFF ? [] : [["mom", "Starkes Momentum"]]), ["pull", "Rücksetzer im Aufwärtstrend"], ["earn", "Zahlen in 14 Tagen"], ["ins", "Insider kaufen"], ...(STRAT_OFF ? [] : [["k9", SWING_OFF ? "Strategie ab 6/8" : "Kairo ab 9/11"]]), ["qual", "Qualität günstig"], ["divs", "Dividenden-Stars"], ["grow", "Starkes Wachstum"]];
 // 2.1.2027 (Wunsch Jonny: „eine Tabelle wie die Watchlist – die wichtigsten Kennzahlen, sortierbar, nichts Überflüssiges“):
 // feste Spalten, gleiche Reihenfolge wie in der Watchlist; Einzelheiten stehen im Steckbrief
 const SCR_DEF = ["n", "v_sc", "mc", "v_fpe", "v_vs5", "v_pfcf", "v_rg1", "v_om", "d1", "c"];
@@ -6189,7 +6189,7 @@ const SCR_COLS = [["n", "Aktie"], ["c", "Kurs"], ["d1", "1T"], ["d5", "1W"], ["m
   ["roe", "EK-Rendite"], ["rev", "Umsatz"], ["fcf", "Free Cashflow"], ["de", "Schulden/EK"], ["cr", "Liquidität"], ["beta", "Beta"], ["up", "Kursziel"], ["rm", "Analysten"],
   ["peg", "PEG"], ["pcf", "KCV"], ["pr", "Ausschüttung"], ["w52", "52 W"], ["e50", "vs EMA 50"],
   // Bewertung & Qualität (31.12.2026, vc.json): Konsens, Forward-KGV gegen 5-J.-Schnitt, SEC-Kennzahlen der letzten 12 Monate
-  ["v_sc", "Score"], ["v_rg1", "Umsatz n. J."], ["v_eg1", "Gewinn n. J."], ["v_r90", "Schätzung 90 T."], ["v_fpe", "Fwd-KGV 12 M."], ["v_vs5", "vs 5-J.-Schnitt"], ["v_pe5", "KGV vs 5 J."], ["v_pf5", "Kurs/FCF vs 5 J."],
+  ["v_sc", "Score"], ["v_rab", "Rabatt ggü. 5 J."], ["v_hint", "Hinweis"], ["v_rg1", "Umsatz n. J."], ["v_eg1", "Gewinn n. J."], ["v_r90", "Schätzung 90 T."], ["v_fpe", "Fwd-KGV 12 M."], ["v_vs5", "vs 5-J.-Schnitt"], ["v_pe5", "KGV vs 5 J."], ["v_pf5", "Kurs/FCF vs 5 J."],
   ["v_pfcf", "Kurs/FCF"], ["v_eve", "EV/EBITDA 12 M."], ["v_peg", "PEG (Konsens)"], ["v_om", "Op. Marge 12 M."], ["v_roic", "ROIC"], ["v_nc", "Net Cash"], ["v_sh3", "Aktien 3 J."]];
 // Freie Min/Max-Filter wie im Profi-Terminal (18.11.2026): [Schlüssel, Name, Faktor für die Anzeige-Einheit, Einheit]
 const SCR_MM = [["Bewertung", [["pe", "KGV", 1], ["fpe", "KGV erw.", 1], ["ps", "KUV", 1], ["pb", "KBV", 1], ["pcf", "KCV", 1], ["ev", "EV/EBITDA", 1], ["peg", "PEG", 1]]],
@@ -6215,7 +6215,21 @@ const SCR_RM = v => v <= 1.5 ? ["Starker Kauf", "up"] : v <= 2.5 ? ["Kaufen", "u
 let scrMore = 0;
 const SCR_UI = { f: false, c: false };   // Filter-/Spalten-Fenster: beim Öffnen der App immer zu (24.11.2026)
 const VC_KEY = { v_pe5: "pe_vs5", v_pf5: "pfcf_vs5", v_rg1: "rev_g1", v_eg1: "eps_g1", v_r90: "eps_rev90", v_fpe: "fpe_ntm", v_vs5: "fpe_vs5", v_pfcf: "p_fcf", v_eve: "ev_ebitda", v_peg: "peg", v_om: "om", v_roic: "roic", v_nc: "netcash", v_sh3: "sh3" };
-function scrVal(r, k) { if (k.startsWith("v_")) { const o = vcOf(r.t); if (!o) return null;
+// QARP-Listen (2.1.2027): Qualitäts-Türsteher, Forecast-Schutz und Rabatt zur eigenen Historie
+const QARP_COLS = ["n", "v_sc", "mc", "v_rab", "v_fpe", "v_vs5", "v_pf5", "v_eg1", "v_roic", "v_hint"];
+const qarpDisc = o => { const v = [o.fpe_vs5, o.pfcf_vs5].filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+function qarpOk(r, offer) { if (!(r.mc >= 2e9)) return false; const o = vcOf(r.t); if (!o || (o.fl || []).includes("einheit_unsicher")) return false;
+  const S = vcScore(o, fundOf(r.t)); if (!S || S.reit || S.sus || !S.A.q || S.A.q.n < 4 || S.A.q.y / S.A.q.n < .8) return false;
+  if (!offer) return true;
+  // Forecast-Schutz: Gewinnschätzung in 90 Tagen nicht gesenkt und Gewinnwachstum erwartet – sonst ist „billig“ oft ein fallendes Messer
+  const d = qarpDisc(o); return o.eps_rev90 != null && o.eps_rev90 >= 0 && o.eps_g1 != null && o.eps_g1 > 0 && d != null && d < 0; }
+function qarpHint(r) { const o = vcOf(r.t); if (!o) return `<span class="muted">–</span>`; const S = vcScore(o, fundOf(r.t)) || {}, L = [];
+  if (S.peak || VC_CYC.test(String(o.ind || ""))) L.push("Zykliker");
+  if (o.eps_rev90 != null && o.eps_rev90 < 0) L.push("Schätzung gesenkt");
+  if (S.rich) L.push("absolut teuer");
+  return L.length ? `<span class="down">${L.join(" · ")}</span>` : `<span class="muted">–</span>`; }
+function scrVal(r, k) { if (k === "v_rab") { const o = vcOf(r.t); return o ? qarpDisc(o) : null; } if (k === "v_hint") return null;
+  if (k.startsWith("v_")) { const o = vcOf(r.t); if (!o) return null;
     if (k === "v_sc") { const S = vcScore(o, fundOf(r.t)); return S && S.t != null ? S.t - (S.prov ? .3 : 0) + Math.max(-.9, Math.min(.9, -(o.fpe_vs5 || 0))) * .1 : null; }   // gleicher Score: voll geprüft vor vorläufig, dann größerer Abschlag
     const v = o[VC_KEY[k]];
     return k === "v_pfcf" && v == null && o.fcf != null && o.fcf <= 0 ? -1 : v ?? null; }
@@ -6248,6 +6262,7 @@ function scrRows(F0) {
     if (F.reg && r.r !== F.reg) return false; if (F.sec && r.sec !== F.sec) return false;
     if (F.cap && !(r.mc >= +F.cap)) return false;
     if (F.capb && !capBand(r.mc, F.capb)) return false;
+    if ((F.qa || F.qb) && !qarpOk(r, !!F.qb)) return false;
     if (F.scb && !scBand((v => v == null ? v : Math.round(v))(scrVal(r, "v_sc")), F.scb)) return false;   // Sortier-Nachkommastellen zählen nicht
     const hi = scrVal(r, "hi"), tr = scrVal(r, "tr");
     if (F.tr === "up" && !(tr >= 1)) return false; if (F.tr === "down" && tr !== -1) return false;
@@ -6269,19 +6284,24 @@ function scrRows(F0) {
 function scrPreset(k) { const b = { reg: (state.scf || {}).reg || "" };
   state.scf = k === "hi52" ? { ...b, hi: "near", tr: "up" } : k === "os" ? { ...b, rsi: "lo" } : k === "mom" ? { ...b, pf: ".2", pfk: "m3", tr: "up" } : k === "pull" ? { ...b, tr: "up", hi: "pull" }
     : k === "earn" ? { ...b, earn: 1 } : k === "ins" ? { ...b, ins: 1 } : k === "k9" ? { ...b, met: String(KM_NEAR) }
+    // QARP (2.1.2027, Wunsch Jonny): Qualität als Türsteher, Bewertung als Sortierung. Liste A = die besten Firmen (mind. 80 %
+    // der prüfbaren Qualitätskriterien, mind. 4 prüfbar), Liste B = davon die mit stabilem Forecast, die unter ihrem eigenen
+    // 5-Jahres-Median stehen – sortiert nach dem Rabatt. Score und Steckbrief bleiben unverändert.
+    : k === "qa" ? { ...b, qa: 1 } : k === "qb" ? { ...b, qb: 1 }
     : k === "qv" ? { ...b, mm_v_sc: "60|" } : k === "rank" ? { ...b, mm_v_sc: "0|" }
     // Elite (Feedback 2.1.2027): Score ab 79 (begrenzte Zykliker eingeschlossen), Gewinn n. J. ≥ +15 %, Schätzungen nicht gesenkt,
     // Forward-KGV ≥ 15 % unter dem eigenen Schnitt, PEG unter 1,2, ROIC ≥ 15 % – meist nur eine Handvoll Aktien
     : k === "elite" ? { ...b, mm_v_sc: "79|", mm_v_eg1: "15|", mm_v_r90: "0|", mm_v_vs5: "|-15", mm_v_peg: "|1,2", mm_v_roic: "15|" }   // 31.12.2026: Score aus den festen Kriterien des Steckbriefs (Bereich 4)
     : k === "qual" ? { ...b, fsf: "20", pe: "lo" } : k === "divs" ? { ...b, dy: ".03", fde: "100" } : k === "grow" ? { ...b, frg: ".2", fpm: "0" } : b;
+  if (k === "qa" || k === "qb") { state.scs = k === "qb" ? { k: "v_rab", asc: true } : { k: "v_sc", asc: false }; state.scfPre = k; scrMore = 0; save(); render(); return; }
   if (["qual", "divs", "grow", "qv", "rank", "elite"].includes(k)) state.scs = k === "divs" ? { k: "dy", asc: false } : k === "qv" || k === "rank" || k === "elite" ? { k: "v_sc", asc: false } : { k: "sf", asc: false };
   if (k === "qv" || k === "rank" || k === "elite") state.scCols = SCR_VIEWS.find(v => v[0] === "qv")[2].slice(); state.scfPre = k; scrMore = 0; save(); render(); }
 function screenerHtml() {
   if (!searchIdx) { loadSearch(); return `<div class="note" style="margin:14px 2px">Aktienliste lädt …</div>`; }
-  const fd = getJson("fund.json"), F = state.scf || {}, S = state.scs && SCR_DEF.includes(state.scs.k) ? state.scs : { k: "v_sc", asc: false }, secs = [...new Set(searchIdx.map(r => r.sec).filter(Boolean))].sort();
+  const fd = getJson("fund.json"), F = state.scf || {}, S = state.scs && (SCR_DEF.includes(state.scs.k) || (F.qa || F.qb) && QARP_COLS.includes(state.scs.k)) ? state.scs : { k: "v_sc", asc: false }, secs = [...new Set(searchIdx.map(r => r.sec).filter(Boolean))].sort();
   const list = scrRows().sort((a, b) => { const x = scrVal(a, S.k), y = scrVal(b, S.k); if (x == null) return 1; if (y == null) return -1; const c = typeof x === "string" ? x.localeCompare(y) : x - y; return S.asc ? c : -c; });
   const sel = (k, opts, lbl) => `<label class="scr-f"><span>${lbl}</span><select data-scf="${k}">${opts.map(([v, l]) => `<option value="${v}"${String(F[k] || "") === String(v) ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
-  const COLS = SCR_DEF.map(k => SCR_COLS.find(c => c[0] === k)).filter(Boolean).map(([k, l]) => [k, SCR_LBL[k] || l]);
+  const COLS = (F.qa || F.qb ? QARP_COLS : SCR_DEF).map(k => SCR_COLS.find(c => c[0] === k)).filter(Boolean).map(([k, l]) => [k, SCR_LBL[k] || l]);
   const vCur = (SCR_VIEWS.find(([, , c]) => JSON.stringify(c) === JSON.stringify(state.scCols && state.scCols.length ? state.scCols : null)) || [""])[0];
   const views = `<div class="hm-seg scr-views" role="tablist" aria-label="Ansicht">${SCR_VIEWS.filter(([k]) => fd || !["val", "prof", "bal", "sm"].includes(k)).map(([k, l]) => `<button role="tab" class="${k === vCur ? "on" : ""}" data-scrview="${k}">${l}</button>`).join("")}${vCur ? "" : `<button class="on" data-scrco>Eigene</button>`}</div>`;
   const nx = (v, d = 1) => v == null ? `<span class="muted">–</span>` : v > 0 ? fmt(v, d) : `<span class="muted">neg.</span>`, big = v => v == null ? `<span class="muted">–</span>` : `<span class="${v < 0 ? "down" : ""}">${fmtCap(Math.abs(v)).replace(" $", "")}</span>`;
@@ -6301,6 +6321,8 @@ function screenerHtml() {
     : k === "hpi" ? (v => v == null ? `<span class="muted">–</span>` : pct(v, 0))(scrVal(r, "hpi"))
     : k === "fu" ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v > 0 ? "up" : v < 0 ? "down" : "muted"}">${v > 0 ? "+" : ""}${v}</span>`)(scrVal(r, "fu"))
     : ["fpe", "ps", "pb", "ev", "pcf", "v_fpe", "v_pfcf", "v_eve"].includes(k) ? nx(scrVal(r, k)) : k === "peg" || k === "v_peg" ? nx(scrVal(r, k), 2)
+    : k === "v_rab" ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v <= -.05 ? "up" : v >= .05 ? "down" : ""}">${sgnPct(v, 0)}</span>`)(scrVal(r, k))
+    : k === "v_hint" ? qarpHint(r)
     : k === "v_sc" ? (v => v == null ? `<span class="muted">–</span>` : (s => `<b class="sv-sc ${vcGrade(s)[1]}">${s}</b>`)(Math.round(v)))(scrVal(r, k))
     : ["v_rg1", "v_eg1", "v_r90"].includes(k) ? pc(scrVal(r, k)) : ["v_vs5", "v_pe5", "v_pf5"].includes(k) ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v <= -.05 ? "up" : v >= .05 ? "down" : ""}">${sgnPct(v, 0)}</span>`)(scrVal(r, k))
     : k === "v_sh3" ? (v => v == null ? `<span class="muted">–</span>` : `<span class="${v <= -.01 ? "up" : v >= .02 ? "down" : ""}">${sgnPct(v, 1)}</span>`)(scrVal(r, k))
@@ -11749,8 +11771,12 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.311";
-const APP_NEWS = [["2027.01.311", "Robustere Vergleiche", [
+const APP_VER = "2027.01.312";
+const APP_NEWS = [["2027.01.312", "Top-Qualität zum fairen Preis", [
+  ["Liste A: Top-Qualität", "Neue Screener-Vorlage: alle Firmen, die mindestens 80 % der prüfbaren Qualitätskriterien erfüllen (Kapitalrendite, Cashflow, Marge, Bilanz, keine Verwässerung) – die Watchlist der besten Firmen."],
+  ["Liste B: Top-Qualität im Angebot", "Dieselben Firmen, aber nur mit stabilem Forecast (Schätzungen nicht gesenkt, Gewinnwachstum erwartet) und unter dem eigenen 5-Jahres-Median – sortiert nach dem Rabatt. Hinweise zeigen Zykliker und Warnungen."],
+  ["Genauere Zahlen", "Gewinn je Aktie in Kurswährung (z. B. ASML, Unilever), Free-Cashflow-Verlauf auch bei Auslandswerten."]]],
+  ["2027.01.311", "Robustere Vergleiche", [
   ["Median statt Durchschnitt", "KGV, Forward-KGV und Kurs/FCF werden mit dem 5-Jahres-Median verglichen – ein einzelnes Hype-Jahr (z. B. KGV 90 in 2021) lässt eine Aktie nicht mehr künstlich günstig wirken."],
   ["Vorläufig heißt nie „Überzeugt“", "Ein vorläufiger Score (zu wenige prüfbare Kriterien) ist höchstens 74."],
   ["Aufgeräumtes Urteil", "Kurze Einstufung ohne Wortdopplung; fehlt jede Forward-KGV-Historie, steht ein Einzeiler statt eines leeren Blocks."]]],
