@@ -306,13 +306,19 @@ def roic(oi, tax, pretax, debt, eq, cash, sti):
     if oi is None or eq is None:
         return None
     ic = (debt or 0) + eq - (cash or 0) - (sti or 0)
-    return _div(oi * (1 - _tax_rate(tax, pretax)), ic) if ic > 0 else None
+    nopat = oi * (1 - _tax_rate(tax, pretax))
+    r = _div(nopat, ic) if ic > 0 else None
+    # fast kein Nettokapital (viel Bargeld gegen wenig Eigenkapital) → Rendite über 100 % sagt nichts; dann ohne Abzug der
+    # Barmittel rechnen (2.1.2027: Rolls-Royce 557 %)
+    if r is not None and r > 1 and (debt or 0) + eq > 0:
+        r = _div(nopat, (debt or 0) + eq)
+    return r
 
 
 def hist_metrics(H: dict) -> dict:
     """Verläufe je Geschäftsjahr: operative Marge, ROIC, freier Cashflow (auch nach Aktienvergütung), Aktienanzahl."""
     n = len(H.get("y", []))
-    g = lambda k, i: (H.get(k) or [None] * n)[i]
+    g = lambda k, i: (lambda L: L[i] if i < len(L) else None)(H.get(k) or [])     # kurze Reihen → fehlt statt Absturz
     om, ro, fcf, fcfs, gm, nc = [], [], [], [], [], []
     for i in range(n):
         om.append(_div(g("oi", i), g("rev", i)))
@@ -520,7 +526,7 @@ def derive(sec: dict | None, yh: dict) -> dict:
     """Alle Kennzahlen aus SEC-Teil (oder Yahoo-Berichten außerhalb der USA) und Yahoo-Teil."""
     ys = yh.get("stmt")
     # 20-F/40-F-Firmen melden nur jährlich – sind die SEC-Zahlen älter als 200 Tage und Yahoo hat Quartale, gelten diese
-    if sec and ys and ys.get("ttm_end") and sec.get("ttm_end") and (_d(ys["ttm_end"]) - _d(sec["ttm_end"])).days > 200:
+    if sec and ys and not ys.get("annual") and ys.get("ttm_end") and sec.get("ttm_end") and (_d(ys["ttm_end"]) - _d(sec["ttm_end"])).days > 200:
         sec = None
     src = sec or ys or {}
     T, B = dict(src.get("ttm", {})), src.get("bal", {})
@@ -534,6 +540,8 @@ def derive(sec: dict | None, yh: dict) -> dict:
     mc = yh.get("mc")
     out: dict = {"src": src.get("src"), "ttm_end": src.get("ttm_end"), "cur": yh.get("cur"), "fcur": src.get("fcur") or yh.get("fcur"),
                  "mc": _r(mc), "rev_ttm": _r(T.get("rev")), "yahoo_fill": fill}
+    if src is ys and ys.get("annual"):
+        out["ttm_ann"] = 1                   # Zahlen = letztes Geschäftsjahr (Firma meldet keine Quartale)
     # Wachstum (Konsens)
     est = yh.get("est") or {}
     out["rev_g1"] = _g(est.get("rev1"), est.get("rev0"))
@@ -752,7 +760,12 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
     try:
         tpe, q = _num(info.get("trailingPE")), yh.get("q") or []
         t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
-        if tpe and tpe > 0 and yh.get("px") and t4 and t4 > 0:
+        fpe_y = _num(info.get("forwardPE"))
+        # Gegencheck mit Yahoos Forward-KGV (bereinigte Basis wie die Quartale): passt der Vorwärts-Gewinn zu unseren Quartalen,
+        # liegt kein Einheitenfehler vor, sondern nur der Abstand GAAP ↔ bereinigt (2.1.2027: AbbVie-Quartale wurden sonst auf
+        # GAAP geschrumpft → Forward-KGV-Schnitt 31,5 statt ~15, Aktie wirkte 57 % günstiger als üblich)
+        same_unit = bool(fpe_y and fpe_y > 0 and yh.get("px") and t4 and t4 > 0 and .4 <= yh["px"] / fpe_y / t4 <= 2.5)
+        if tpe and tpe > 0 and yh.get("px") and t4 and t4 > 0 and not same_unit:
             s = yh["px"] / tpe / t4
             if not .6 <= s <= 1.6 and 1e-4 < s < 1e4:
                 yh["eps_scale"] = round(s, 6)
@@ -812,6 +825,21 @@ def _yrow(df, keys):
     return None
 
 
+def _yalign(r, ys: list, sign: int = 1) -> list:
+    """Zeile einer Yahoo-Jahrestabelle auf die Jahresliste ys (aufsteigend) abbilden, Abweichung bis 10 Tage."""
+    if r is None:
+        return [None] * len(ys)
+    by = {str(c)[:10]: _num(v) for c, v in r.items()}
+    out = []
+    for y in ys:
+        v = by.get(y)
+        if v is None:
+            near = [d for d in by if abs((_d(d) - _d(y)).days) <= 10]
+            v = by[near[0]] if near else None
+        out.append(v * sign if v is not None else None)
+    return out
+
+
 def yahoo_stmt(tk) -> dict | None:
     # freq="quarterly" liefert die Zeilen als „TotalRevenue“ (wie die Jahrestabellen); .quarterly_income_stmt hätte „Total Revenue“
     qi, qc, qb = tk.get_income_stmt(freq="quarterly"), tk.get_cashflow(freq="quarterly"), tk.get_balance_sheet(freq="quarterly")
@@ -827,8 +855,25 @@ def yahoo_stmt(tk) -> dict | None:
             v = [_num(x) for x in list(r.values)[:4]]
             if len(v) == 4 and all(x is not None for x in v):
                 T[k] = sum(v) * (-1 if k == "capex" else 1)
-    if not T:
-        return None
+    te = str(qi.columns[0])[:10] if qi is not None and len(qi.columns) else None
+    if T.get("rev") is None and T.get("ni") is None:
+        # Keine 4 Quartale: Europa, Australien, Hongkong, Schweiz melden halbjährlich (2.1.2027: Nestlé, LVMH, Tencent, CSL,
+        # Rolls-Royce u. a. – rund 950 Aktien ganz ohne Zahlen). Dann gilt das letzte Geschäftsjahr, als „Jahresbericht“ markiert.
+        T, te = {}, str(ai.columns[0])[:10] if ai is not None and len(ai.columns) else None
+        for k, keys in Y_ROWS.items():
+            if k in ("sh", "eps"):
+                continue
+            df = ai if k in ("rev", "gp", "oi", "ni", "pretax", "tax", "da") else ac
+            r = _yrow(df, keys)
+            if r is None and k == "da":
+                r = _yrow(ac, keys)
+            if r is not None and len(r.values) and df is not None and str(df.columns[0])[:10] == te:
+                v = _num(r.values[0])
+                if v is not None:
+                    T[k] = v * (-1 if k == "capex" else 1)
+        if T.get("rev") is None and T.get("ni") is None:
+            return None
+        T["annual"] = 1
     B = {}
     for k, keys in Y_BAL.items():
         r = _yrow(qb, keys)
@@ -840,11 +885,13 @@ def yahoo_stmt(tk) -> dict | None:
         r = _yrow(df, keys)
         if r is None and k == "da":
             r = _yrow(ac, keys)
-        H[k] = [(_num(x) * (-1 if k == "capex" and _num(x) is not None else 1)) if _num(x) is not None else None for x in reversed(list(r.values))] if r is not None else [None] * len(H["y"])
+        # nach Datum zuordnen: Gewinn-, Cashflow- und Bilanztabelle haben bei Yahoo teils unterschiedlich viele Jahre
+        # (2.1.2027: Toyota, Honda – 4 gegen 5 Spalten → Absturz, Aktie fehlte ganz)
+        H[k] = _yalign(r, H["y"], -1 if k == "capex" else 1)
     for k, keys in Y_BAL.items():
-        r = _yrow(ab, keys)
-        H[k] = [_num(x) for x in reversed(list(r.values))] if r is not None else [None] * len(H["y"])
-    return {"src": "Yahoo", "ttm": T, "bal": B, "hist": H, "ttm_end": str(qi.columns[0])[:10] if qi is not None and len(qi.columns) else None}
+        H[k] = _yalign(_yrow(ab, keys), H["y"])
+    ann = bool(T.pop("annual", 0))
+    return {"src": "Yahoo", "ttm": T, "bal": B, "hist": H, "ttm_end": te, "annual": ann}
 
 
 # ------------------------------------------------------------------ IFRS-Berichte bei der SEC (20-F/6-K)

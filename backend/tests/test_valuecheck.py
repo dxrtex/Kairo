@@ -288,3 +288,49 @@ def test_ifrs_abbildung(monkeypatch):
     assert "ShortTermBorrowings" not in f          # steckt schon in Borrowings
     s = V.sec_part(f)
     assert s["fcur"] == "EUR" and s["ttm"]["rev"] == 104.0 and s["bal"]["debt"] == 30.0 and s["bal"]["cash"] == 8.0
+
+
+def test_yahoo_stmt_jahresbericht_wenn_keine_quartale():
+    """Halbjahres-Melder (Nestlé, LVMH, Tencent): keine 4 Quartale → letztes Geschäftsjahr zählt, als Jahresbericht markiert."""
+    import pandas as pd
+    from backend import valuecheck as V
+    cols = [pd.Timestamp("2025-12-31"), pd.Timestamp("2024-12-31")]
+    ai = pd.DataFrame({cols[0]: [100.0, 20.0, 15.0], cols[1]: [90.0, 18.0, 14.0]}, index=["TotalRevenue", "OperatingIncome", "NetIncome"])
+    ac = pd.DataFrame({cols[0]: [25.0, -5.0], cols[1]: [22.0, -4.0]}, index=["OperatingCashFlow", "CapitalExpenditure"])
+    ab = pd.DataFrame({cols[0]: [30.0, 10.0], cols[1]: [28.0, 12.0]}, index=["CashAndCashEquivalents", "TotalDebt"])
+    qb = pd.DataFrame({pd.Timestamp("2026-06-30"): [33.0, 9.0]}, index=["CashAndCashEquivalents", "TotalDebt"])
+    semi = pd.DataFrame({pd.Timestamp("2026-06-30"): [55.0], pd.Timestamp("2025-06-30"): [50.0]}, index=["TotalRevenue"])
+
+    class TK:
+        def get_income_stmt(self, freq="yearly"):
+            return semi if freq == "quarterly" else ai
+
+        def get_cashflow(self, freq="yearly"):
+            return pd.DataFrame() if freq == "quarterly" else ac
+
+        def get_balance_sheet(self, freq="yearly"):
+            return qb if freq == "quarterly" else ab
+
+    st = V.yahoo_stmt(TK())
+    assert st["annual"] is True and st["ttm_end"] == "2025-12-31"
+    assert st["ttm"]["rev"] == 100.0 and st["ttm"]["ni"] == 15.0 and st["ttm"]["ocf"] == 25.0 and st["ttm"]["capex"] == 5.0
+    assert st["bal"]["cash"] == 33.0 and st["bal"]["debt"] == 9.0      # Bilanz vom neuesten Halbjahr
+    assert st["hist"]["rev"] == [90.0, 100.0]
+
+
+def test_yahoo_jahre_nach_datum_statt_position():
+    """Cashflow-Tabelle mit mehr Jahren als die Gewinntabelle (Toyota): Werte nach Datum zuordnen, kein Absturz."""
+    import pandas as pd
+    from backend import valuecheck as V
+    r = pd.Series({pd.Timestamp("2026-03-31"): 5.0, pd.Timestamp("2025-03-31"): 4.0, pd.Timestamp("2024-03-31"): 3.0, pd.Timestamp("2022-03-31"): 1.0})
+    assert V._yalign(r, ["2024-03-31", "2025-03-31", "2026-03-31"], -1) == [-3.0, -4.0, -5.0]
+    assert V._yalign(None, ["2025-03-31"]) == [None]
+    m = V.hist_metrics({"y": ["2024", "2025", "2026"], "rev": [10.0, 11.0, 12.0], "ocf": [2.0, 3.0], "capex": [1.0]})
+    assert isinstance(m, dict)
+
+
+def test_roic_ohne_nettokapital_kein_unsinn():
+    """Kaum investiertes Kapital (Bargeld ≈ Schulden + Eigenkapital): Rendite wird ohne Bargeld-Abzug gerechnet."""
+    from backend import valuecheck as V
+    r = V.roic(oi=2.0, tax=0.0, pretax=2.0, debt=5.0, eq=1.0, cash=5.7, sti=0.0)
+    assert r is not None and r < 1
