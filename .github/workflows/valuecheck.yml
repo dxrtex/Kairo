@@ -72,6 +72,8 @@ jobs:
       - name: Speichern
         run: |
           cp site/data/vc.json store/vc.json
+          # Score-Aufzeichnung (2.1.2027): Score je Aktie mit der Rechnung der App, Datum und App-Version – für den echten Nachweis
+          mkdir -p store/scores && node tools/score_log.js site/index.html site/data/vc.json > "store/scores/$(date +%F).json" || echo "::warning::Score-Aufzeichnung fehlgeschlagen"
           cd store
           git add -A
           git -c user.name="kairo-bot" -c user.email="kairo-bot@users.noreply.github.com" commit -q -m "Bewertung $(date +%F)" || exit 0
@@ -88,6 +90,18 @@ jobs:
     steps:
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh workflow run scan_watch.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # 02.01.2027: Kontrollaktien – 25 feste Aktien gegen StockAnalysis (Forward-KGV, Börsenwert); mehr als 2 Abweichungen = rot
+  kontrolle:
+    needs: combine
+    if: needs.combine.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v5
+      - run: git fetch -q origin kairo-vc && git show origin/kairo-vc:vc.json > "$RUNNER_TEMP/vc.json"
+      - run: python3 tools/kontrolle.py "$RUNNER_TEMP/vc.json" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # 02.01.2027: Prüflauf nach jeder Neuberechnung – öffnet jeden Steckbrief mit den frischen Daten und sucht unsinnige Werte
   # (NaN, undefined, absurde Prozentzahlen …). Findet er etwas, wird der Lauf rot und listet Aktie und Zeile in der Zusammenfassung.

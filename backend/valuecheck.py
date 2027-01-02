@@ -619,6 +619,7 @@ def derive(sec: dict | None, yh: dict) -> dict:
     out["cconv"] = _r4(fcf / T["ni"]) if fcf is not None and T.get("ni") and T["ni"] > 0 else None
     out["nc_mc"] = _r4(netcash * fx / mc) if netcash is not None and mc else None
     out.update(five_year(out, src, yh, fx))
+    unit_guard(out)
     # Banken/Versicherungen
     out["fin"] = bool(yh.get("fin"))
     if out["fin"]:
@@ -627,6 +628,35 @@ def derive(sec: dict | None, yh: dict) -> dict:
     out["beat"] = yh.get("beat")               # [geschlagen, von, Ø Überraschung]
     out["flags"] = flags(out, yh)
     return out
+
+
+def f0(o: dict):
+    return o.get("fpe_ntm") or o.get("fpe")
+
+
+UNIT_DROP = ("pe", "pe5", "pe_vs5", "fpe", "fpe_ntm", "fpe5", "fpe10", "fpe_vs5", "fpe_ser", "peg", "peg5", "peg_vs5")
+
+
+def unit_guard(out: dict) -> None:
+    """Letzte Sicherung bei Aktien, deren Kurs in anderer Währung notiert als die Berichte (2.1.2027: Lenovo, Rockwool, Futu,
+    Glencore …): Passt das Verhältnis von KGV zu Forward-KGV nicht zum erwarteten Gewinnwachstum, ist eine der Zahlen in der
+    falschen Währung oder Einheit (Pence statt Pfund, Dollar statt Heimatwährung). Dann lieber gar kein KGV als ein falsches –
+    die Kriterien dazu gelten als „nicht prüfbar“, der Steckbrief zeigt einen Hinweis."""
+    fc, c, pe = out.get("fcur"), out.get("cur"), out.get("pe")
+    f, e1, ep = out.get("fpe_ntm") or out.get("fpe"), out.get("eps1"), out.get("eps_prev")
+    if fc and c and fc != c and f0(out) is not None and f0(out) < 1:   # Forward-KGV unter 1 (Kyivstar 0,17): Einheit falsch
+        for key in UNIT_DROP:
+            out.pop(key, None)
+        out["unit_unsure"] = 0
+        return
+    if not (fc and c and fc != c and pe and pe > 0 and f and f > 0 and e1 and e1 > 0 and ep and ep > 0):
+        return
+    k = (pe / f) / (e1 / ep)                 # vom KGV-Verhältnis unterstelltes Wachstum ÷ geschätztes Wachstum
+    if .4 <= k <= 2.5:
+        return
+    for key in UNIT_DROP:
+        out.pop(key, None)
+    out["unit_unsure"] = round(k, 2)
 
 
 def flags(o: dict, yh: dict) -> list:
@@ -642,6 +672,8 @@ def flags(o: dict, yh: dict) -> list:
         f.append("wenige_analysten")
     if o.get("fpe") and o.get("fpe_ntm") and abs(o["fpe"] / o["fpe_ntm"] - 1) > .25:
         f.append("forward_kgv_yahoo_abweichung")
+    if o.get("unit_unsure"):
+        f.append("einheit_unsicher")
     if o.get("om") is not None and not -1 <= o["om"] <= 1:
         f.append("om_unplausibel")
     ysh = yh.get("y_fcf")                    # Gegenprobe: freier Cashflow SEC ↔ Yahoo

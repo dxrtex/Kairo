@@ -45,6 +45,13 @@ async def shots(url: str) -> list[str]:
             print(name, "Screener Score ab 75:", await pg.evaluate("(document.querySelector('.scr .sc-n')||{}).textContent"), flush=True)
             await pg.screenshot(path=str(OUT / f"{name}_2_screener_score75.png"))
             await pg.evaluate("document.querySelector('[data-scq=\"scb\"][data-v=\"hi\"]').click()")
+            # Kairo-Auswahl (2.1.2027)
+            await pg.evaluate("scrPreset('kaw')")
+            await pg.wait_for_timeout(1500); await pg.evaluate(CLEAN)
+            print(name, "Kairo-Auswahl:", await pg.evaluate("document.querySelectorAll('.scr-t tbody tr').length"), "Zeilen |",
+                  await pg.evaluate("[...document.querySelectorAll('.scr-t tbody tr')].slice(0,6).map(x=>x.innerText.replace(/\\s+/g,' ').slice(0,160)).join(' || ')"), flush=True)
+            await pg.screenshot(path=str(OUT / f"{name}_2b_kairo_auswahl.png"), full_page=True)
+            await pg.evaluate("scrPreset('')")
             # Watchlist
             await pg.evaluate("state.scrOn = false; state.view = 'mine'; save(); render()")
             await pg.wait_for_timeout(3000); await pg.evaluate(CLEAN)

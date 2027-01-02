@@ -384,3 +384,14 @@ def test_fix_units_laesst_stimmige_werte():
     yh = {"px": 270.0, "est": {"eps0": 8.1, "eps1": 9.4, "eps_prev": 7.14, "lfy": lfy}, "q": q}
     fix_units(yh, 28.5, 38.9)
     assert "est_split" not in yh and "fpe" not in yh and yh["est"]["eps1"] == 9.4
+
+
+def test_unit_guard_blendet_widerspruechliches_kgv_aus():
+    """Rockwool 2.1.2027: Quartale in Euro, Kurs in Kronen → KGV 114 bei Forward-KGV 8 und +9 % Wachstum."""
+    out = {"fcur": "EUR", "cur": "DKK", "pe": 113.8, "pe5": 101.5, "pe_vs5": .12, "fpe": 13.3, "fpe_ntm": 8.4, "fpe_vs5": -.9,
+           "eps1": 13.2, "eps_prev": 12.1, "peg": .5}
+    V.unit_guard(out)
+    assert out.get("unit_unsure") and "pe" not in out and "fpe_ntm" not in out and "peg" not in out
+    ok = {"fcur": "USD", "cur": "EUR", "pe": 20.0, "fpe": 17.0, "eps1": 2.3, "eps_prev": 2.0}
+    V.unit_guard(ok)
+    assert "unit_unsure" not in ok and ok["pe"] == 20.0
