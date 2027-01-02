@@ -24,7 +24,7 @@ for (const [d, L] of Object.entries(byD).sort()) {
   for (const key of ["ind", "sec"]) {
     const g = {}; L.forEach(x => { const k = x.o[key]; if (k) (g[k] = g[k] || []).push(x.o); });
     for (const [k, xs] of Object.entries(g)) { if (xs.length < 8) continue; const m = {};
-      for (const f of ["fpe", "p_fcf", "ev_ebitda", "om", "roic", "pb", "roe"]) { const v = xs.map(o => o[f]).filter(v => v != null); if (v.length >= 8) m[f] = med(v); }
+      for (const f of ["fpe", "p_fcf", "ev_ebitda", "om", "roic", "pb", "roe", "pe"]) { const v = xs.map(o => o[f]).filter(v => v != null); if (v.length >= 8) m[f] = med(v); }
       M[key + ":" + k] = m; }
   }
   CUR = { med: M, by }; VC_PSM = null;
@@ -40,7 +40,12 @@ for (const [d, L] of Object.entries(byD).sort()) {
     const kinds = [prov ? ["prov", 74] : null, A.b.y / A.b.n < .5 ? ["cheap", slide(54)] : null, S.peak ? ["cyc54", slide(54)] : null].filter(Boolean);
     const capK = kinds.length ? kinds.reduce((a, b) => b[1] < a[1] ? b : a) : null;
     const t = capK && raw > capK[1] ? capK[1] : raw;
-    res.push({ d, tk: x.t, s: t, raw, q: A.q.y / A.q.n, b: A.b.y / A.b.n, R: S.R.filter(r => r.ok != null && r.a !== "f").map(r => [r.l, r.ok]), r: win(o.r12), cap: capK && raw > capK[1] ? capK[0] : "", sec: o.sec, mc: o.mc, r36: o.r36 == null ? null : Math.max(-1, Math.min(6, o.r36)) });
+    // Bewertung gegenüber der eigenen Branche (statt gegenüber der eigenen Vergangenheit) und „extrem teuer“ – für die Varianten
+    const mpf = vcMedK(o, "p_fcf"), mev = vcMedK(o, "ev_ebitda"), mpe = vcMedK(o, "pe");
+    const bb = [mpf ? (o.p_fcf > 0 ? o.p_fcf < mpf : o.fcf != null ? false : null) : null, mev && o.ev_ebitda > 0 ? o.ev_ebitda < mev : null,
+      mpe ? (o.pe > 0 ? o.pe < mpe : false) : null].filter(v => v != null);
+    const ext = !o.fin && ((o.pe > 0 && mpe > 0 && o.pe > 2.5 * mpe) || (o.p_fcf > 0 && mpf > 0 && o.p_fcf > 2.5 * mpf));
+    res.push({ prov, peak: S.peak, b2: bb.length >= 2 ? bb.filter(Boolean).length / bb.length : null, ext, d, tk: x.t, s: t, raw, q: A.q.y / A.q.n, b: A.b.y / A.b.n, R: S.R.filter(r => r.ok != null && r.a !== "f").map(r => [r.l, r.ok]), r: win(o.r12), cap: capK && raw > capK[1] ? capK[0] : "", sec: o.sec, mc: o.mc, r36: o.r36 == null ? null : Math.max(-1, Math.min(6, o.r36)) });
   }
 }
 
@@ -96,8 +101,47 @@ out.push(`Ø Rendite aller bewerteten Aktien je Stichtag: ` + dates.map(d => d.s
 return out.join("\n");
 }
 const all = res.map(x => ({ ...x }));
-console.log([report(all.map(x => ({ ...x })), 'Rückblick Kairo-Score (Qualität + Bewertung) – alle ab 0,5 Mrd.', false),
+const VAR = varianten(res);
+console.log([VAR, report(all.map(x => ({ ...x })), 'Rückblick Kairo-Score (Qualität + Bewertung) – alle ab 0,5 Mrd.', false),
   report(all.filter(x => x.mc >= 1e10).map(x => ({ ...x })), 'Nur damals schon große Firmen (ab 10 Mrd. USD Börsenwert am Stichtag)', false),
   report(all.map(x => ({ ...x })), 'Branchenneutral (Mehrrendite gegenüber dem eigenen Sektor)', true),
   report(all.filter(x => x.mc >= 1e10).map(x => ({ ...x })), 'Große Firmen, branchenneutral', true),
   report(all.filter(x => x.mc >= 1e10 && x.r36 != null).map(x => ({ ...x, r: x.r36 })), 'Große Firmen, Rendite über 3 Jahre (statt 12 Monate)', false)].join('\n\n---\n\n'));
+
+function varianten(res) {
+  const sl = (raw, top) => Math.round(top - (100 - raw) / 5);
+  const capd = (raw, caps) => caps.filter(Boolean).reduce((t, c) => Math.min(t, c), raw);
+  const V = [
+    ["A · heute (Qualität 50 : Bewertung 50, alle Deckel)", x => x.s],
+    ["B · Qualität 71 : Bewertung 29 (entspricht 50/30/20 mit Forecast)", x => { const r = Math.round((.71 * x.q + .29 * x.b) * 100); return capd(r, [x.prov && 74, x.b < .5 && sl(r, 54), x.peak && sl(r, 54)]); }],
+    ["C · wie B, ohne Deckel „teuer“", x => { const r = Math.round((.71 * x.q + .29 * x.b) * 100); return capd(r, [x.prov && 74, x.peak && sl(r, 54)]); }],
+    ["D · nur Qualität", x => { const r = Math.round(x.q * 100); return capd(r, [x.prov && 74, x.peak && sl(r, 54)]); }],
+    ["E · nur Qualität + Deckel 64 bei extremer Überbewertung", x => { const r = Math.round(x.q * 100); return capd(r, [x.prov && 74, x.peak && sl(r, 54), x.ext && sl(r, 64)]); }],
+    ["F · Qualität 71 : Bewertung gegenüber Branche 29 + Extrem-Deckel", x => { const bb = x.b2 ?? x.b, r = Math.round((.71 * x.q + .29 * bb) * 100); return capd(r, [x.prov && 74, x.peak && sl(r, 54), x.ext && sl(r, 64)]); }],
+  ];
+  const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+  const P = v => v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1).replace(".", ",") + " %";
+  const rk = a => { const o = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]), r = Array(a.length); let i = 0;
+    while (i < o.length) { let j = i; while (j + 1 < o.length && o[j + 1][0] === o[i][0]) j++; for (let k = i; k <= j; k++) r[o[k][1]] = (i + j) / 2; i = j + 1; } return r; };
+  const corr = (a, b) => { const A = rk(a), B = rk(b), ma = mean(A), mb = mean(B); const c = mean(A.map((v, i) => (v - ma) * (B[i] - mb))); return c / Math.sqrt(mean(A.map(v => (v - ma) ** 2)) * mean(B.map(v => (v - mb) ** 2))); };
+  const out = ["# Varianten im Vergleich", "", "Gleiche Aktien und Stichtage für alle Varianten. Mehrrendite = Rendite minus Ø aller Aktien desselben Stichtags. 3 Jahre: Stichtage 2012–2023.", ""];
+  for (const [title, L0] of [["Große Firmen (ab 10 Mrd. USD am Stichtag)", res.filter(x => x.mc >= 1e10)], ["Alle (ab 0,5 Mrd. USD)", res]]) {
+    out.push("## " + title, "", "| Variante | Anteil Überzeugt | 12 M.: Überzeugt | 12 M.: unter 55 | 3 J.: Überzeugt | 3 J.: unter 55 | 3 J.: Abstand | 3 J.: Überzeugt schlägt Ø | 3 J.: Abstand 2012–17 / 2018–23 | Top 20 je Stichtag 3 J. | Rangkorrelation 12 M. / 3 J. |", "|---|---|---|---|---|---|---|---|---|---|---|");
+    const D = [...new Set(L0.map(x => x.d))].sort();
+    const a12 = {}, a36 = {}; D.forEach(d => { const xs = L0.filter(x => x.d === d); a12[d] = mean(xs.map(x => x.r)); const y = xs.filter(x => x.r36 != null); a36[d] = y.length ? mean(y.map(x => x.r36)) : null; });
+    for (const [name, f] of V) {
+      const L = L0.map(x => ({ ...x, v: f(x), e12: x.r - a12[x.d], e36: x.r36 == null ? null : x.r36 - a36[x.d] }));
+      const hi = L.filter(x => x.v >= 75), lo = L.filter(x => x.v < 55);
+      const m = (xs, k) => mean(xs.map(x => x[k]).filter(v => v != null));
+      const D3 = D.filter(d => a36[d] != null);
+      const beat = D3.filter(d => { const v = m(hi.filter(x => x.d === d), "e36"); return v != null && v > 0; }).length;
+      const gap = (a, b) => { const H = hi.filter(x => x.d >= a && x.d < b), Lo = lo.filter(x => x.d >= a && x.d < b); const u = m(H, "e36"), w = m(Lo, "e36"); return u == null || w == null ? null : u - w; };
+      const top = mean(D3.map(d => { const xs = L.filter(x => x.d === d && x.e36 != null).sort((a, b) => b.v - a.v || b.q - a.q).slice(0, 20); return m(xs, "e36"); }).filter(v => v != null));
+      const ic12 = mean(D.map(d => { const xs = L.filter(x => x.d === d); return corr(xs.map(x => x.v), xs.map(x => x.r)); }));
+      const ic36 = mean(D3.map(d => { const xs = L.filter(x => x.d === d && x.r36 != null); return corr(xs.map(x => x.v), xs.map(x => x.r36)); }));
+      out.push(`| ${name} | ${(hi.length / L.length * 100).toFixed(0)} % | ${P(m(hi, "e12"))} | ${P(m(lo, "e12"))} | ${P(m(hi, "e36"))} | ${P(m(lo, "e36"))} | ${P(m(hi, "e36") - m(lo, "e36"))} | ${beat} von ${D3.length} | ${P(gap("2012", "2018"))} / ${P(gap("2018", "2024"))} | ${P(top)} | ${ic12.toFixed(3).replace(".", ",")} / ${ic36.toFixed(3).replace(".", ",")} |`);
+    }
+    out.push("");
+  }
+  return out.join("\n");
+}
