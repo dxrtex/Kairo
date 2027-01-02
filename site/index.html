@@ -2263,6 +2263,9 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 .ss-chart { margin: 14px 0 4px; } .ss-chart svg { width: 100%; height: 150px; display: block; } .ss-ld { color: var(--muted); font-size: 13px; padding: 20px 0; }
 .ss-rg { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .ss-rg button { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 3px 11px; font: inherit; font-size: 12.5px; cursor: pointer; } .ss-rg button.on { color: var(--text); border-color: var(--text); } .ss-rg span { margin-left: auto; font-weight: 650; font-size: 13px; }
 .ss-ax { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+/* Schnellfilter (Watchlist + Screener, 2.1.2027): Score-Stufe, Größenklasse, Sektor – ein Tipp */
+.qf { display: grid; gap: 8px; margin: 10px 0 12px; } .qf-r { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; } .qf-r::-webkit-scrollbar { display: none; }
+.qf-r > span { font-size: 12px; color: var(--muted); min-width: 44px; } .qf-r .kchip { white-space: nowrap; } .qf-r .sp-dd { margin-left: 6px; } .qf-s { font-size: 12.5px; color: var(--muted); }
 /* Steckbrief: echter Kerzen-Chart wie im Chart-Bereich, auf Wunsch im Vollbild (Wunsch Jonny 2.1.2027) */
 .ss-lw .ss-cv { height: 320px; position: relative; } .ss-lw .ss-cv .note { padding: 20px 0; }
 .ss-rg .ss-b { display: inline-flex; align-items: center; gap: 5px; } .ss-rg .ss-b svg { width: 14px; height: 14px; } .ss-rg a.ss-b { text-decoration: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 11px; font-size: 12.5px; }
@@ -4715,7 +4718,43 @@ function scanWatchHtml() {
   return lfBar(rows.length, "watch", sel) + (rows.length ? lfTable("watch", rows, cols, { k: "met", asc: false })
     : `<div class="empty">${L.watch ? `Gerade keine Aktie ${min === 8 ? "mit 8/8" : `ab ${min}/8`} außerhalb der Top ${lfH(L)}.` : "Die Watchlist erscheint nach dem nächsten großen Scan (abends an Börsentagen)."}</div>`);
 }
+// ---------- Watchlist als Score-Tabelle (2.1.2027, Wunsch Jonny: „auf einen Blick den Score jeder Aktie, danach filtern,
+// dazu Börsenwert und weitere Kennzahlen“) – gleiche Schnellfilter wie im Screener ----------
+const WL_SC = [["", "Alle"], ["hi", "Überzeugt · ab 75"], ["mid", "Gemischt · 55–74"], ["lo", "Überzeugt nicht · unter 55"], ["none", "Ohne Score"]];
+const CAP_B = [["", "Alle"], ["mega", "Mega · ab 200 Mrd."], ["large", "Large · 10–200 Mrd."], ["mid", "Mid · 2–10 Mrd."], ["small", "Small · unter 2 Mrd."]];
+const capBand = (mc, b) => !b || (mc != null && (b === "mega" ? mc >= 2e11 : b === "large" ? mc >= 1e10 && mc < 2e11 : b === "mid" ? mc >= 2e9 && mc < 1e10 : mc < 2e9));
+const scBand = (s, b) => !b || (b === "none" ? s == null : s != null && (b === "hi" ? s >= 75 : b === "mid" ? s >= 55 && s < 75 : s < 55));
+const wlSc = t => { const S = vcScoreOf(t); return S && S.t != null ? S : null; };
+const scCell = S => S ? `<b class="sv-sc ${vcGrade(S.t)[1]}">${S.t}</b>${S.prov ? `<small class="muted" title="Score mit weniger prüfbaren Kriterien – vorläufig"> vorl.</small>` : ""}` : `<span class="muted">–</span>`;
+const vcCol = (k, l, key, f) => ({ k, l, n: 1, g: r => { const o = vcOf(r.t); return o ? o[key] : null; }, h: r => { const o = vcOf(r.t), v = o ? o[key] : null; return v == null ? `<span class="muted">–</span>` : f(v); } });
+const WL_COLS = () => [lfCols.name,
+  { k: "sc", l: "Score", n: 1, g: r => { const S = wlSc(r.t); return S ? S.t : null; }, h: r => scCell(wlSc(r.t)) },
+  lfCols.cap,
+  vcCol("fpe", "Fwd-KGV", "fpe_ntm", v => v > 0 ? fmt(v, 1) : `<span class="muted">neg.</span>`),
+  vcCol("vs5", "vs 5 J.", "fpe_vs5", v => `<span class="${v <= -.05 ? "up" : v >= .05 ? "down" : ""}">${sgnPct(v, 0)}</span>`),
+  vcCol("pfcf", "Kurs/FCF", "p_fcf", v => v > 0 ? fmt(v, 1) : `<span class="muted">neg.</span>`),
+  vcCol("rg", "Umsatz n. J.", "rev_g1", v => `<span class="${v >= 0 ? "up" : "down"}">${sgnPct(v, 0)}</span>`),
+  vcCol("om", "Op. Marge", "om", v => `<span class="${v < 0 ? "down" : ""}">${pct(v, 0)}</span>`),
+  lfCols.d1, lfCols.p];
+function wlRowOf(t) { const s = sheetRow(t); return { t, s, n: (s && s.n) || t, sec: (s && s.sec) || "", p: s ? s.c : null, cur: (s && s.cur) || "USD" }; }
+function qfChips(attr, opts, cur) { return opts.map(([v, l]) => `<button class="kchip${String(cur || "") === v ? " on" : ""}" ${attr}="${v}">${l}</button>`).join(""); }
 function scanMineHtml() {
+  if (STRAT_OFF) {
+    const cur = wlCurList(), q = lfQ(), W = state.wlF || {};
+    const ts = [...new Set(cur ? cur.t : [...favs(), ...data.results.filter(r => r.in_watchlist).map(r => r.ticker)])];
+    if (!searchIdx) loadSearch();
+    if (!ts.length) return wlBarHtml() + lfBar(0, "mine") + `<div class="empty">Deine Watchlist ist noch leer. Tippe bei einer Aktie auf den Stern ☆.</div>`;
+    liveKick(ts.slice(0, 40), "scanner");
+    const all = ts.map(wlRowOf).filter(r => lfHit(r, q)), secs = [...new Set(all.map(r => r.sec).filter(Boolean))].sort();
+    const rows = all.filter(r => scBand(wlSc(r.t) ? wlSc(r.t).t : null, W.sc) && capBand(r.s && r.s.mc, W.cap) && (!W.sec || r.sec === W.sec));
+    const avg = (xs => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null)(all.map(r => wlSc(r.t)).filter(Boolean).map(S => S.t));
+    const hi = all.filter(r => (wlSc(r.t) || {}).t >= 75).length;
+    const qf = `<div class="qf"><div class="qf-r"><span>Score</span>${qfChips("data-wlf=\"sc\" data-v", WL_SC, W.sc)}</div>
+      <div class="qf-r"><span>Größe</span>${qfChips("data-wlf=\"cap\" data-v", CAP_B, W.cap)}${secs.length > 1 ? `<label class="sp-dd"><span>Sektor</span><select data-wlsec><option value="">alle</option>${secs.map(s => `<option${W.sec === s ? " selected" : ""}>${esc(s)}</option>`).join("")}</select></label>` : ""}</div>
+      <div class="qf-s">${all.length} Aktien · Ø Score ${avg ?? "–"} · ${hi} überzeugen (ab 75)</div></div>`;
+    return wlBarHtml() + lfBar(rows.length, "mine") + qf + (rows.length ? lfTable("wlsc", rows, WL_COLS(), { k: "sc", asc: false })
+      : `<div class="empty">Keine Aktie der Watchlist passt zu diesen Filtern.</div>`);
+  }
   const L = LF(), cur = wlCurList(), q = lfQ();
   const ts = [...new Set(cur ? cur.t : [...favs(), ...data.results.filter(r => r.in_watchlist).map(r => r.ticker)])];
   if (!searchIdx) loadSearch();
@@ -4730,6 +4769,9 @@ function scanMineHtml() {
     + (rest.length ? `<div class="lf-sech"><b>Weitere Aktien</b><small>${rest.length} · nicht im US-Ranking der Strategie (z. B. deutsche Aktien)</small></div>` + lfTable("mine2", rest, [lfCols.name, capc, lfCols.d1, lfCols.p], { k: "name", asc: true }) : "");
 }
 document.addEventListener("change", e => { if (e.target.matches && e.target.matches("[data-lwmin]")) { state.lwMin = +e.target.value; save(); render(); } });
+document.addEventListener("click", e => { const b = e.target.closest("[data-wlf]"); if (!b) return; const W = state.wlF = state.wlF || {}, k = b.dataset.wlf, v = b.dataset.v;
+  W[k] = W[k] === v ? "" : v; save(); render(); });
+document.addEventListener("change", e => { if (e.target.matches && e.target.matches("[data-wlsec]")) { (state.wlF = state.wlF || {}).sec = e.target.value; save(); render(); } });
 function scanStratHtml(vseg) {
   if (!anaData) loadAnalysis();
   const v = state.view;
@@ -5735,7 +5777,7 @@ function sheetChart(t) {
   const R = SS_R.some(([k]) => k === state.ssR) ? state.ssR : "252", r = sheetRow(t) || {};
   setTimeout(() => ssMount(t), 0);
   return `<div class="ss-chart ss-lw${SSCH.fs ? " ss-fs" : ""}" id="ssBox"><div class="ss-rg" role="tablist"><b class="ss-nm">${esc(r.n || r.name || tkClean(t))}</b>${SS_R.map(([k, l]) => `<button class="${R === k ? "on" : ""}" data-ssr="${k}">${l}</button>`).join("")}
-      <span id="ssChg"></span><button class="ss-b ss-fsb" data-ssfs title="Chart groß anzeigen" aria-label="Vollbild">${IC.full || "⤢"} Vollbild</button>
+      <span id="ssChg"></span><button class="ss-b ss-fsb" data-ssfs title="Chart groß anzeigen" aria-label="Vollbild">${CT_IC.expand} Vollbild</button>
       <a class="ss-b" href="${tvUrl(t)}" target="_blank" rel="noopener">TradingView ↗</a><button class="ss-b ss-x" data-ssfs aria-label="Vollbild schließen">✕ Schließen</button></div>
     <div class="ss-cv" id="ssCv"><div class="note">Chart lädt …</div></div></div>`;
 }
@@ -5797,16 +5839,26 @@ const VC_CRIT = [
   ["b", "PEG unter 1,5", o => o.peg != null ? o.peg < 1.5 : o.eps_g1 != null && o.eps_g1 <= 0 ? false : null],
   // Ersatz-Kriterien (2.1.2027, Wunsch Jonny: „keine große Aktie ohne Score“): fehlt die 5-Jahres-Historie (junge Firma, Verlustjahre,
   // Auslandsaktie mit nur 4 Berichtsjahren), wird stattdessen mit dem Median der eigenen Branche verglichen – nie beides zugleich
-  ["b", "Forward-KGV mindestens 15 % unter dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMed(o, "fpe"), v = o.fpe_ntm || o.fpe;
+  ["b", "Forward-KGV mindestens 15 % unter dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMedK(o, "fpe"), v = o.fpe_ntm || o.fpe;
     return o.fpe_vs5 != null || !m || !v ? null : v / m - 1 <= -.15; }],
-  ["b", "Kurs / freier Cashflow unter dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMed(o, "p_fcf");
+  ["b", "Kurs / freier Cashflow unter dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMedK(o, "p_fcf");
     return o.fin || o.pfcf_vs5 != null || (o.fcf != null && o.fcf <= 0) || !m || !o.p_fcf ? null : o.p_fcf < m; }],
-  ["b", "EV/EBITDA unter dem Branchen-Median (ersatzweise – keine KGV-Historie)", o => { const m = vcMed(o, "ev_ebitda");
+  ["b", "EV/EBITDA unter dem Branchen-Median (ersatzweise – keine KGV-Historie)", o => { const m = vcMedK(o, "ev_ebitda");
     return o.fin || o.pe_vs5 != null || !m || !(o.ev_ebitda > 0) ? null : o.ev_ebitda < m; }],
-  ["q", "Operative Marge über dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMed(o, "om");
+  ["b", "Kurs/Umsatz unter dem Branchen-Median (ersatzweise – noch keine Gewinne)", o => { const v = vcPs(o), m = vcPsMed(o);
+    return o.fin || o.pe != null || o.fpe_ntm != null || v == null || m == null ? null : v < m; }],
+  ["q", "Operative Marge über dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMedK(o, "om");
     return o.fin || o.om5 != null || o.om == null || m == null ? null : o.om >= m; }]];
 // Branchen-Median aus vc.json (Branche mit mind. 8 Firmen, sonst Sektor)
-const vcMed = (o, k) => { const M = (getJson("vc.json") || {}).med || {}, a = M["ind:" + o.ind], b = M["sec:" + o.sec]; return (a && a[k] != null ? a[k] : b && b[k] != null ? b[k] : null); };
+// Kurs/Umsatz (nur wenn Kurs- und Berichtswährung gleich sind) und sein Branchen-Median – für Firmen ohne Gewinn (Rivian, Roblox …)
+const vcPs = o => o && o.mc > 0 && o.rev_ttm > 0 && (!o.fcur || !o.cur || o.fcur === o.cur) ? o.mc / o.rev_ttm : null;
+let VC_PSM = null;
+function vcPsMed(o) { const v = getJson("vc.json"); if (!v || !v.by) return null;
+  if (!VC_PSM || VC_PSM.v !== v) { const g = {}; Object.values(v.by).forEach(x => { const ps = vcPs(x); if (ps == null) return; [["ind:", x.ind], ["sec:", x.sec]].forEach(([p, k]) => { if (k) (g[p + k] = g[p + k] || []).push(ps); }); });
+    const med = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+    VC_PSM = { v, m: Object.fromEntries(Object.entries(g).filter(([, a]) => a.length >= 8).map(([k, a]) => [k, med(a)])) }; }
+  return VC_PSM.m["ind:" + o.ind] ?? VC_PSM.m["sec:" + o.sec] ?? null; }
+const vcMedK = (o, k) => { const M = (getJson("vc.json") || {}).med || {}, a = M["ind:" + o.ind], b = M["sec:" + o.sec]; return (a && a[k] != null ? a[k] : b && b[k] != null ? b[k] : null); };
 const VC_AREA = { f: "Forecast", q: "Qualität", b: "Bewertung" };
 // Beträge im Steckbrief: unter 100 Mrd. mit einer Nachkommastelle (14,4 Mrd. statt 14 Mrd.), damit Wachstumsraten nachvollziehbar sind
 const svAmt = v => { if (v == null) return "–"; const a = Math.abs(v), s = v < 0 ? "−" : "";
@@ -5816,13 +5868,14 @@ function vcScore(o, f) {
   if (!o) return null; if (VC_SCW.has(o)) return VC_SCW.get(o);
   const skip = o.fin ? /Cashflow|Operative Marge|Net Cash|ROIC/ : /Eigenkapitalrendite/;
   // Schätzung unplausibel (z. B. Einheiten bei Yahoo vertauscht): Forward-KGV unter 30 % des KGV → Schätz-Kriterien nicht prüfbar
-  const sus = o.fpe_ntm && o.pe && o.fpe_ntm / o.pe < .3, est = /nächstes Jahr|Gewinnschätzung|Forward-KGV|PEG/;
+  // …außer die Analysten erwarten selbst mehr als eine Verdopplung des Gewinns (Erholung wie Take-Two, Charter – echt, kein Fehler)
+  const sus = o.fpe_ntm && o.pe && o.fpe_ntm / o.pe < .3 && !(o.eps_g1 >= 1), est = /nächstes Jahr|Gewinnschätzung|Forward-KGV|PEG/;
   const R = VC_CRIT.filter(([, l]) => !skip.test(l)).map(([a, l, fn]) => ({ a, l, ok: sus && est.test(l) ? null : fn(o, f || {}) })), A = {};
   for (const x of R) { if (x.ok == null) continue; const s = A[x.a] || (A[x.a] = { y: 0, n: 0 }); s.n++; if (x.ok) s.y++; }
   // Score nur mit genug prüfbaren Kriterien je Bereich – sonst käme eine Aktie mit Datenlücken zu leicht auf 100
   // Mindestzahl prüfbarer Kriterien je Bereich. Darunter, aber mit mind. 2 je Bereich (Banken: Bewertung 1), gibt es einen
   // „vorläufigen“ Score – klar gekennzeichnet, statt gar keinen (2.1.2027: über die Hälfte der Aktien stand sonst ohne Score da)
-  const need = o.fin ? { f: 3, q: 2, b: 2 } : { f: 3, q: 4, b: 3 }, min = o.fin ? { f: 2, q: 2, b: 1 } : { f: 2, q: 2, b: 2 }, reit = vcReit(o);
+  const need = o.fin ? { f: 3, q: 2, b: 2 } : { f: 3, q: 4, b: 3 }, min = o.fin ? { f: 2, q: 1, b: 1 } : { f: 2, q: 2, b: 2 }, reit = vcReit(o);
   const full = !reit && ["f", "q", "b"].every(a => A[a] && A[a].n >= min[a]), prov = full && ["f", "q", "b"].some(a => A[a].n < need[a]);
   const raw = full ? Math.round(["f", "q", "b"].reduce((s, a) => s + A[a].y / A[a].n, 0) / 3 * 100) : null;
   // Teuer bewertet (weniger als die Hälfte der Bewertungskriterien erfüllt) → höchstens 54: eine teure Aktie ist nie „überzeugend“
@@ -6025,7 +6078,10 @@ function searchHtml() {
 
 // ---------- Screener über alle Aktien (Runde 13.11., wie Finviz): frei filtern und sortieren – unabhängig von der Kairo-Regel ----------
 const SCR_PRE = [["", "Alle"], ["rank", "Rangliste nach Score"], ["qv", "Score ab 60"], ["hi52", "Nahe 52-W-Hoch"], ["os", "Überverkauft (RSI < 30)"], ...(STRAT_OFF ? [] : [["mom", "Starkes Momentum"]]), ["pull", "Rücksetzer im Aufwärtstrend"], ["earn", "Zahlen in 14 Tagen"], ["ins", "Insider kaufen"], ...(STRAT_OFF ? [] : [["k9", SWING_OFF ? "Strategie ab 6/8" : "Kairo ab 9/11"]]), ["qual", "Qualität günstig"], ["divs", "Dividenden-Stars"], ["grow", "Starkes Wachstum"]];
-const SCR_DEF = ["n", "c", "d1", "m1", "ytd", "hi", "mc", "pe"];   // 24.11.2026: klassische Übersicht wie Profi-Screener   // Standard-Spalten (Übersicht); weitere über „Spalten“
+// 2.1.2027 (Wunsch Jonny: „eine Tabelle wie die Watchlist – die wichtigsten Kennzahlen, sortierbar, nichts Überflüssiges“):
+// feste Spalten, gleiche Reihenfolge wie in der Watchlist; Einzelheiten stehen im Steckbrief
+const SCR_DEF = ["n", "v_sc", "mc", "v_fpe", "v_vs5", "v_pfcf", "v_rg1", "v_om", "d1", "c"];
+const SCR_LBL = { v_fpe: "Fwd-KGV", v_vs5: "vs 5 J.", v_pfcf: "Kurs/FCF", v_rg1: "Umsatz n. J.", v_om: "Op. Marge", d1: "Heute" };   // 24.11.2026: klassische Übersicht wie Profi-Screener   // Standard-Spalten (Übersicht); weitere über „Spalten“
 const SCR_COLS = [["n", "Aktie"], ["c", "Kurs"], ["d1", "1T"], ["d5", "1W"], ["m1", "1M"], ["m3", "3M"], ["ytd", "YTD"], ["hi", "vom Hoch"], ["rsi", "RSI"], ["tr", "Trend"], ["mc", "Börsenwert"], ["pe", "KGV"], ["dy", "Div."], ["sf", "Flocke"], ["spf", "Short %"], ["hpi", "Institut. %"], ["fu", "Fonds"], ["sec", "Sektor"], ["m", "Kairo"],
   ["fpe", "KGV erw."], ["ps", "KUV"], ["pb", "KBV"], ["ev", "EV/EBITDA"], ["rg", "Umsatz +"], ["eg", "Gewinn +"], ["gm", "Bruttomarge"], ["om", "Op. Marge"], ["pm", "Nettomarge"],
   ["roe", "EK-Rendite"], ["rev", "Umsatz"], ["fcf", "Free Cashflow"], ["de", "Schulden/EK"], ["cr", "Liquidität"], ["beta", "Beta"], ["up", "Kursziel"], ["rm", "Analysten"],
@@ -6089,6 +6145,8 @@ function scrRows(F0) {
   return rows.filter(r => { if (!(r.c > 0)) return false;
     if (F.reg && r.r !== F.reg) return false; if (F.sec && r.sec !== F.sec) return false;
     if (F.cap && !(r.mc >= +F.cap)) return false;
+    if (F.capb && !capBand(r.mc, F.capb)) return false;
+    if (F.scb && !scBand(scrVal(r, "v_sc"), F.scb)) return false;
     const hi = scrVal(r, "hi"), tr = scrVal(r, "tr");
     if (F.tr === "up" && !(tr >= 1)) return false; if (F.tr === "down" && tr !== -1) return false;
     if (F.rsi === "lo" && !(r.rsi < 30)) return false; if (F.rsi === "mid" && !(r.rsi >= 30 && r.rsi <= 70)) return false; if (F.rsi === "hi" && !(r.rsi > 70)) return false;
@@ -6115,10 +6173,10 @@ function scrPreset(k) { const b = { reg: (state.scf || {}).reg || "" };
   if (k === "qv" || k === "rank") state.scCols = SCR_VIEWS.find(v => v[0] === "qv")[2].slice(); state.scfPre = k; scrMore = 0; save(); render(); }
 function screenerHtml() {
   if (!searchIdx) { loadSearch(); return `<div class="note" style="margin:14px 2px">Aktienliste lädt …</div>`; }
-  const fd = getJson("fund.json"), F = state.scf || {}, S = state.scs || { k: "mc", asc: false }, secs = [...new Set(searchIdx.map(r => r.sec).filter(Boolean))].sort();
+  const fd = getJson("fund.json"), F = state.scf || {}, S = state.scs && SCR_DEF.includes(state.scs.k) ? state.scs : { k: "v_sc", asc: false }, secs = [...new Set(searchIdx.map(r => r.sec).filter(Boolean))].sort();
   const list = scrRows().sort((a, b) => { const x = scrVal(a, S.k), y = scrVal(b, S.k); if (x == null) return 1; if (y == null) return -1; const c = typeof x === "string" ? x.localeCompare(y) : x - y; return S.asc ? c : -c; });
   const sel = (k, opts, lbl) => `<label class="scr-f"><span>${lbl}</span><select data-scf="${k}">${opts.map(([v, l]) => `<option value="${v}"${String(F[k] || "") === String(v) ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
-  const COLS_ON = (state.scCols && state.scCols.length ? state.scCols : SCR_DEF), COLS = SCR_COLS.filter(([k]) => k === "n" || (COLS_ON.includes(k) && (fd || !SCR_FK.has(k))));
+  const COLS = SCR_DEF.map(k => SCR_COLS.find(c => c[0] === k)).filter(Boolean).map(([k, l]) => [k, SCR_LBL[k] || l]);
   const vCur = (SCR_VIEWS.find(([, , c]) => JSON.stringify(c) === JSON.stringify(state.scCols && state.scCols.length ? state.scCols : null)) || [""])[0];
   const views = `<div class="hm-seg scr-views" role="tablist" aria-label="Ansicht">${SCR_VIEWS.filter(([k]) => fd || !["val", "prof", "bal", "sm"].includes(k)).map(([k, l]) => `<button role="tab" class="${k === vCur ? "on" : ""}" data-scrview="${k}">${l}</button>`).join("")}${vCur ? "" : `<button class="on" data-scrco>Eigene</button>`}</div>`;
   const nx = (v, d = 1) => v == null ? `<span class="muted">–</span>` : v > 0 ? fmt(v, d) : `<span class="muted">neg.</span>`, big = v => v == null ? `<span class="muted">–</span>` : `<span class="${v < 0 ? "down" : ""}">${fmtCap(Math.abs(v)).replace(" $", "")}</span>`;
@@ -6151,7 +6209,7 @@ function screenerHtml() {
     : r.m == null ? `<span class="muted">–</span>` : `<span class="km${r.s === "hit" ? " hit" : r.s === "fast" ? " fast" : ""}"><b>${r.m}/${KM_TOT}</b><i><u style="width:${Math.round(r.m / KM_TOT * 100)}%"></u></i></span>`;
   // Kopf wie bei TradingView/Koyfin (16.11.2026 „geht es professioneller?“): eine Leiste – Vorlage ▾, aktive Filter als Chips mit ×,
   // „+ Filter“ öffnet ein Fenster mit Reitern (Allgemein · Kurs & Technik · Fundamental · Kairo & Smart Money), rechts Anzahl und Spalten.
-  const FD = [["Allgemein", [["reg", "Region", R_REG], ["sec", "Sektor", [["", "alle"], ...secs.map(x => [x, x])]], ["cap", "Börsenwert", R_CAP]]],
+  const FD = [["Allgemein", [["reg", "Region", R_REG], ["sec", "Sektor", [["", "alle"], ...secs.map(x => [x, x])]], ["cap", "Börsenwert", R_CAP], ["capb", "Größe", CAP_B], ["scb", "Score", WL_SC]]],
     ["Kurs & Technik", [["tr", "Trend", R_TR], ["rsi", "RSI 14", [["", "egal"], ["lo", "unter 30"], ["mid", "30–70"], ["hi", "über 70"]]],
       ["hi", "Vom 52-W-Hoch", [["", "egal"], ["near", "max. −5 %"], ["pull", "−10 bis −30 %"], ["deep", "über −30 %"]]],
       ["pfk", "Zeitraum für Plus/Minus", [["m3", "3 Monate"], ["m1", "1 Monat"], ["ytd", "seit Jahresanfang"], ["d5", "1 Woche"]]],
@@ -6183,8 +6241,8 @@ function screenerHtml() {
   const nl = svCur && scrNew(svCur).length ? `<div class="scr-nl"><b>Neu dabei seit dem letzten Ansehen:</b> ${scrNew(svCur).slice(0, 12).map(r => `<a href="#" data-ctgo="${esc(r.t)}">${esc(shortNm(r.n || r.t))}</a>`).join(", ")} <button class="hlink" data-scrseen="${esc(svCur.id)}">als gesehen markieren</button></div>` : "";
   return `<div class="scr">
     <div class="sc-tb scr-tb">${preSel}${act.join("")}<button class="sc-btn${SCR_UI.f ? " on" : ""}" data-scrfo>＋ Filter</button>${nAct > 1 ? `<button class="hlink scr-rs" data-scrpre="">Zurücksetzen</button>` : ""}
-      <span class="sc-tb-r"><span class="sc-cnt"><span class="sc-n">${fmt(list.length, 0)} Aktien</span>${gl("scr")}</span>${nAct && !svCur ? `<button class="sc-btn" data-scrsave title="Screen speichern" aria-label="Screen speichern">☆</button>` : ""}${svCur ? `<button class="sc-btn" data-scrsvdel="${esc(svCur.id)}" title="Gespeicherten Screen löschen" aria-label="Screen löschen">${IC.trash}</button>` : ""}<button class="sc-btn spalten${SCR_UI.c ? " on" : ""}" data-scrco>Spalten</button></span></div>
-    ${panel}${colsPn}${nl}${views}
+      <span class="sc-tb-r"><span class="sc-cnt"><span class="sc-n">${fmt(list.length, 0)} Aktien</span>${gl("scr")}</span>${nAct && !svCur ? `<button class="sc-btn" data-scrsave title="Screen speichern" aria-label="Screen speichern">☆</button>` : ""}${svCur ? `<button class="sc-btn" data-scrsvdel="${esc(svCur.id)}" title="Gespeicherten Screen löschen" aria-label="Screen löschen">${IC.trash}</button>` : ""}</span></div>
+    ${panel}${nl}<div class="qf"><div class="qf-r"><span>Score</span>${qfChips("data-scq=\"scb\" data-v", WL_SC, F.scb)}</div><div class="qf-r"><span>Größe</span>${qfChips("data-scq=\"capb\" data-v", CAP_B, F.capb)}</div></div>
     <div class="table-wrap"><table class="scr-t"><thead><tr>${COLS.map(([k, l]) => `<th class="${k === "n" || k === "sec" || k === "tr" ? "" : "num "}${S.k === k ? "sorted" + (S.asc ? " asc" : "") : ""}" data-scrs="${k}">${l}</th>`).join("")}</tr></thead>
       <tbody>${shown.map((r, i) => `<tr>${COLS.map(([k]) => `<td class="${k === "n" || k === "sec" || k === "tr" ? "" : "num"}">${cell(r, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     ${list.length > shown.length ? `<div class="row-actions" style="justify-content:center;margin:12px 0"><button class="btn ghost" data-scrmore>Weitere ${fmt(Math.min(240, list.length - shown.length), 0)} anzeigen</button></div>` : ""}
@@ -6195,6 +6253,7 @@ document.addEventListener("click", e => {
   const p = e.target.closest("[data-scrpre]"); if (p) { scrPreset(p.dataset.scrpre); return; }
   const h = e.target.closest("th[data-scrs]"); if (h) { const k = h.dataset.scrs, S = state.scs || { k: "mc", asc: false }; state.scs = S.k === k ? { k, asc: !S.asc } : { k, asc: k === "n" || k === "sec" }; save(); render(); return; }
   if (e.target.closest("[data-scrmore]")) { scrMore += 240; render(); }
+  const qb = e.target.closest("[data-scq]"); if (qb) { const F = state.scf = { ...(state.scf || {}) }, k = qb.dataset.scq, v = qb.dataset.v; F[k] = F[k] === v ? "" : v; state.scfPre = "-"; scrMore = 0; save(); render(); return; }
   const vw = e.target.closest("[data-scrview]"); if (vw) { const v = SCR_VIEWS.find(x => x[0] === vw.dataset.scrview); state.scCols = v && v[2] ? v[2].slice() : null; SCR_UI.c = false; save(); render();
     const on = document.querySelector(".scr-views .on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" }); return; }
   const bg = e.target.closest("[data-scrbg]"); if (bg && e.target === bg) { SCR_UI.f = SCR_UI.c = false; render(); return; }
