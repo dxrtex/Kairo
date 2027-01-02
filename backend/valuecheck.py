@@ -803,6 +803,10 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
     except Exception:
         pass
     try:
+        fix_fx(yh, _num(info.get("forwardPE")), _num(info.get("trailingPE")))
+    except Exception:
+        pass
+    try:
         fix_units(yh, _num(info.get("forwardPE")), _num(info.get("trailingPE")))
     except Exception:
         pass
@@ -821,6 +825,33 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
     except Exception as exc:
         yh["stmt_err"] = repr(exc)[:160]
     return yh
+
+
+def fix_fx(yh: dict, fpe_y: float | None, tpe: float | None) -> None:
+    """Gewinn je Aktie in Berichtswährung, Kurs in Handelswährung bei nahe beieinander liegenden Währungen (2.1.2027: ASML und
+    Unilever – Schätzungen und Quartale in Euro, Kurs in Dollar → KGV 40 statt 34, Forward-KGV 23,5 statt ~20). Die grobe
+    Prüfung oben fängt nur große Abstände (Dänische Krone, Yuan); Euro ↔ Dollar liegt mit ~17 % innerhalb ihrer Spanne.
+    Maßstab ist Yahoos eigenes KGV (in Handelswährung): Entspricht der Abstand dem Wechselkurs, wird umgerechnet. Bei SAP, TSMC
+    und den meisten ADRs liefert Yahoo schon Dollar – dann passt der Abstand nicht zum Kurs, und es ändert sich nichts."""
+    fx, px, E, q = yh.get("fx"), yh.get("px"), yh.get("est") or {}, yh.get("q") or []
+    if not (fx and px and px > 0 and abs(fx - 1) > .03):
+        return
+    ref = E.get("eps1") or E.get("eps0")
+    s = px / fpe_y / ref if fpe_y and fpe_y > 0 and ref and ref > 0 else None
+    # Schätzungen in Berichtswährung: Yahoos Gewinn (Kurs ÷ Forward-KGV) weicht um etwa den Wechselkurs ab, nicht um ~0
+    if not (s and abs(s / fx - 1) < .10 and abs(s - 1) > .03):
+        return
+    for k in ("eps0", "eps1", "eps_prev", "eps1_lo", "eps1_hi", "eps_next4"):
+        if E.get(k) is not None:
+            E[k] = E[k] * fx
+    yh["est_fx"] = fx
+    # gemeldete Quartale kommen aus derselben Quelle: mit umrechnen, wenn auch Yahoos KGV grob in diese Richtung weist
+    t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
+    sq = px / tpe / t4 if tpe and tpe > 0 and t4 and t4 > 0 else None
+    if sq and abs(sq / fx - 1) < .20 and abs(sq - 1) > .03:
+        yh["q"] = [[d, a * fx] for d, a in q]
+        yh["qe"] = [[d, a * fx] for d, a in yh.get("qe") or []]
+        yh["q_fx"] = fx
 
 
 def fix_units(yh: dict, fpe_y: float | None, tpe: float | None) -> None:
@@ -879,7 +910,8 @@ def tk_rate(a: str, b: str) -> float | None:
 Y_ROWS = {"rev": ("TotalRevenue", "OperatingRevenue"), "gp": ("GrossProfit",), "oi": ("OperatingIncome", "TotalOperatingIncomeAsReported"),
           "ni": ("NetIncomeCommonStockholders", "NetIncome"), "pretax": ("PretaxIncome",), "tax": ("TaxProvision",),
           "da": ("ReconciledDepreciation", "DepreciationAndAmortization", "DepreciationAmortizationDepletion"),
-          "ocf": ("OperatingCashFlow",), "capex": ("CapitalExpenditure",), "sbc": ("StockBasedCompensation",), "sh": ("DilutedAverageShares",),
+          "ocf": ("OperatingCashFlow", "CashFlowFromContinuingOperatingActivities"),   # 2.1.2027: ASML, Unilever u. a. nur unter dem zweiten Namen
+          "capex": ("CapitalExpenditure", "CapitalExpenditureReported"), "sbc": ("StockBasedCompensation",), "sh": ("DilutedAverageShares",),
           "eps": ("DilutedEPS",)}
 Y_BAL = {"cash": ("CashAndCashEquivalents",), "sti": ("OtherShortTermInvestments", "ShortTermInvestments"),
          "debt": ("TotalDebt",), "eq": ("StockholdersEquity", "CommonStockEquity")}

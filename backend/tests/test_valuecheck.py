@@ -384,3 +384,19 @@ def test_fix_units_laesst_stimmige_werte():
     yh = {"px": 270.0, "est": {"eps0": 8.1, "eps1": 9.4, "eps_prev": 7.14, "lfy": lfy}, "q": q}
     fix_units(yh, 28.5, 38.9)
     assert "est_split" not in yh and "fpe" not in yh and yh["est"]["eps1"] == 9.4
+
+
+def test_fix_fx_asml_euro_gegen_dollar():
+    """ASML 2.1.2027: Schätzungen und Quartale in Euro, Kurs in Dollar (Yahoo-KGV in Dollar)."""
+    yh = {"px": 1354.29, "fx": 1.056, "est": {"eps0": 41.458, "eps1": 57.027, "eps_prev": 24.71},
+          "q": [["2026-01-28", 7.34], ["2026-04-15", 7.15], ["2026-07-15", 7.58], ["2026-10-15", 11.82]]}
+    V.fix_fx(yh, 21.139, 33.324)
+    assert abs(yh["est"]["eps1"] - 57.027 * 1.056) < 1e-6 and yh.get("q_fx") == 1.056
+    assert 37 < 1354.29 / sum(a for _, a in yh["q"]) < 39
+
+
+def test_fix_fx_laesst_sap_in_dollar():
+    """SAP-ADR 2.1.2027: Yahoo liefert Schätzungen schon in Dollar – nichts umrechnen."""
+    yh = {"px": 205.24, "fx": 1.056, "est": {"eps0": 7.972, "eps1": 9.43}, "q": [["2026-01-28", 1.93], ["2026-04-22", 2.01], ["2026-07-22", 1.81], ["2026-10-21", 2.12]]}
+    V.fix_fx(yh, 21.662, 25.559)
+    assert "est_fx" not in yh and "q_fx" not in yh and yh["est"]["eps1"] == 9.43
