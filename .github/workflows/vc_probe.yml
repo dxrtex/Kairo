@@ -13,28 +13,21 @@ jobs:
       - run: pip install -r requirements.txt
       - run: |
           python - <<'PY'
-          import re, time, requests
+          import time
           from backend.earnfast import ciks
           from backend import valuecheck as V
-          from backend.earnfast import _sec_ua
           cm = ciks()
-          R = re.compile(r"Debt|Notes|Borrow|Loan|LineOfCredit|Lease|Convertible|Cash")
-          for tk in ["ADBE","ASTS","DKNG","PTC","BJ","CAT","AVA","PAG"]:
-              f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[tk]):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
-              cur = V.report_currency(f)
-              S = {k: V.stocks(f, tg, cur) for k, tg in V.STOCK.items()}
-              c, ce = V.latest_stock(S["cash"])
-              print("==", tk, "cashEnd", ce, "cash", c, "debt", V._debt(S, ce, recent=True), flush=True)
-              for tag, d in f.items():
-                  if not R.search(tag) or re.search(r"Payments|Proceeds|Repayments|Interest|Expense|Amortization|Increase|Gain|Loss|Fair|Cost|Flow|Period", tag):
-                      continue
-                  rows = [u for u in d.get("units", {}).get(cur, []) if u.get("end") and u.get("form") in V.FORMS and "start" not in u]
-                  if not rows: continue
-                  last = max(rows, key=lambda u: u["end"])
-                  if last["end"] < "2025-06-01": continue
-                  print("==   ", tag, last["end"], round(last["val"]/1e9, 3), flush=True)
-              time.sleep(0.3)
-          PY
+          ok = bad = 0
+          for tk in ["ALNY","ASTS","AVA","BAX","BJ","DKNG","FIVN","JAZZ","JOE","KD","MAC","PAG","PL","PLSE","PTC","ADBE","AXP","MSFT","NVDA","AAPL","GOOGL","KO","CAT","LLY"]:
+              try:
+                  o = V.one(tk, cm.get(tk))
+              except Exception as e:
+                  print("== ERR", tk, e, flush=True); continue
+              x = o.get("xc")
+              bad += bool(x); ok += not x
+              print("==", tk, "netcash", round((o.get("netcash") or 0)/1e9, 2), "xc", {k: [round(a/1e9, 2) if isinstance(a, (int, float)) else a for a in v] for k, v in (x or {}).items()}, flush=True)
+              time.sleep(0.5)
+          print("== SUMME ok", ok, "abweichend", bad, flush=True)
           PY
           PY
           PY

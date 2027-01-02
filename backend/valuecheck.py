@@ -76,6 +76,9 @@ STOCK = {  # Stichtags-Werte (Bilanz)
     "ltdcl": ("LongTermDebtAndCapitalLeaseObligations",),          # Schulden inkl. Finanzierungsleasing (dann nicht doppelt zählen)
     "ltdclc": ("LongTermDebtAndCapitalLeaseObligationsCurrent",),
     "ltd_all": ("LongTermDebt", "NotesAndLoansPayable", "NotesPayable"),
+    # Gesamtschulden als Kontrollwert (nur am selben Stichtag): hebt die Summe der Einzelposten an, wenn dort Teile fehlen
+    # (2.1.2027 per Gegenprobe: PTC 1,6 statt 0,03 Mrd., DraftKings 2,2 statt 0,05 Mrd.)
+    "dtot": ("DebtLongtermAndShorttermCombinedAmount", "DebtInstrumentCarryingAmount"),
     "std": ("ShortTermBorrowings", "CommercialPaper", "LineOfCredit", "FloorPlanNotesPayable"),   # Floor-Plan: Händlerfinanzierung (Autohäuser)
     "opl": ("OperatingLeaseLiability",),
     "opln": ("OperatingLeaseLiabilityNoncurrent",),
@@ -210,10 +213,17 @@ def _debt(S: dict, e: str | None, recent: bool = False):
         core, fin = (lcl or 0) + (lclc or 0), 0
     else:
         core = (lt or 0) + (ltc or 0) if (lt is not None or ltc is not None) else lta
+        if lt is None and lta is not None and core is not None:
+            core = max(core, lta)    # nur der kurzfristige Teil einzeln gemeldet, Rest steckt in „LongTermDebt“ (PTC, Adobe)
         fin = g("fl") if g("fl") is not None else (g("fln") or 0) + (g("flc") or 0)
+    tot = _at(S["dtot"], e) if e and "dtot" in S else None
+    if tot is not None and tot > (core or 0):
+        core = tot
     if core is None and g("std") is None and g("opl") is None and g("opln") is None and not fin:
         return None
-    lease = g("opl") if g("opl") is not None else (g("opln") or 0) + (g("oplc") or 0)
+    # Leasing: größerer Wert aus Gesamtposten und Einzelteilen (BJ's: alter Gesamtposten 0,05 statt 2,2 Mrd.)
+    parts = (g("opln") or 0) + (g("oplc") or 0)
+    lease = max(g("opl") or 0, parts)
     return (core or 0) + (g("std") or 0) + (lease or 0) + (fin or 0)
 
 
