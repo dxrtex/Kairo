@@ -72,6 +72,43 @@ async def shots(url: str) -> list[str]:
     return errs
 
 
+TOUR = ["today", "etf", "scanner", "chart", "calendar", "news", "depot", "journal", "bilanz", "settings"]
+
+
+async def tour(url: str) -> list[str]:
+    """Rundgang: jeder Reiter auf iPad und iPhone, dunkel und hell, ganze Seite – dazu Steckbriefe einer Auslandsaktie."""
+    from playwright.async_api import async_playwright
+    errs: list[str] = []
+    OUT.mkdir(exist_ok=True)
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        for name, vp in (("ipad", {"width": 1180, "height": 820}), ("iphone", {"width": 390, "height": 844})):
+            for theme in ("dark", "light"):
+                ctx = await b.new_context(viewport=vp, device_scale_factor=1, color_scheme=theme)
+                await ctx.add_init_script(f"try{{localStorage.setItem('kairo-gate','{GATE}')}}catch(e){{}}")
+                await ctx.add_init_script("try{const k='reversal-finder-v1';const p=JSON.parse(localStorage.getItem(k)||'{}');p.tourDone=1;p.newsSeen='9999';p.design=('%s'==='light'?'postfach':'postfach-classic');localStorage.setItem(k,JSON.stringify(p))}catch(e){}" % theme)
+                await ctx.add_init_script("try{localStorage.setItem('kairo-merkliste-v1', JSON.stringify(%s))}catch(e){}" % str(FAVS).replace("'", '"'))
+                pg = await ctx.new_page()
+                pg.on("pageerror", lambda e, n=f"{name}/{theme}": errs.append(f"{n}: JS-Fehler {e}"))
+                for sec in TOUR:
+                    await pg.goto(f"{url}?nosplash=1&sec={sec}")
+                    await pg.wait_for_timeout(3500)
+                    await pg.evaluate(CLEAN)
+                    await pg.screenshot(path=str(OUT / f"t_{name}_{theme}_{sec}.png"), full_page=True)
+                if theme == "dark":
+                    for t in ("NESN.SW", "MC.PA", "0700.HK", "ABBV"):
+                        await pg.goto(f"{url}?nosplash=1&sec=scanner")
+                        await pg.wait_for_timeout(3000)
+                        await pg.evaluate(f"sheetOpen('{t}')")
+                        await pg.wait_for_timeout(4000); await pg.evaluate(CLEAN)
+                        print(name, t, "Score:", await pg.evaluate("(document.querySelector('.sv-badge')||{}).textContent"),
+                              "| Quelle:", await pg.evaluate("(document.querySelector('.vc-src')||{}).textContent"), flush=True)
+                        await pg.screenshot(path=str(OUT / f"t_{name}_sheet_{t}.png"), full_page=True)
+                await ctx.close()
+        await b.close()
+    return errs
+
+
 def extra() -> None:
     import urllib.request
     sys.path.insert(0, str(ROOT))
@@ -81,7 +118,7 @@ def extra() -> None:
             (SITE / "data" / rel).write_bytes(urllib.request.urlopen(LIVE + rel, timeout=60).read())
         except Exception as exc:
             print("Laden", rel, exc)
-    for t in ("RIVN", "NVDA", "MSFT"):
+    for t in ("RIVN", "NVDA", "MSFT", "NESN.SW", "MC.PA", "0700.HK", "ABBV"):
         for rel in (f"charts/{t}.json", f"co/{splitdetail.bucket(t):03d}.json"):
             f = SITE / "data" / rel
             f.parent.mkdir(parents=True, exist_ok=True)
@@ -97,7 +134,7 @@ def main() -> int:
     http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 8768), h)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    errs = asyncio.run(shots("http://127.0.0.1:8768/index.html"))
+    errs = asyncio.run((tour if "--tour" in sys.argv else shots)("http://127.0.0.1:8768/index.html"))
     srv.shutdown()
     for e in errs:
         print("FEHLER", e)

@@ -306,7 +306,13 @@ def roic(oi, tax, pretax, debt, eq, cash, sti):
     if oi is None or eq is None:
         return None
     ic = (debt or 0) + eq - (cash or 0) - (sti or 0)
-    return _div(oi * (1 - _tax_rate(tax, pretax)), ic) if ic > 0 else None
+    nopat = oi * (1 - _tax_rate(tax, pretax))
+    r = _div(nopat, ic) if ic > 0 else None
+    # fast kein Nettokapital (viel Bargeld gegen wenig Eigenkapital) → Rendite über 100 % sagt nichts; dann ohne Abzug der
+    # Barmittel rechnen (2.1.2027: Rolls-Royce 557 %)
+    if r is not None and r > 1 and (debt or 0) + eq > 0:
+        r = _div(nopat, (debt or 0) + eq)
+    return r
 
 
 def hist_metrics(H: dict) -> dict:
