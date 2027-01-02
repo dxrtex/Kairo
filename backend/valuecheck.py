@@ -803,6 +803,10 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
     except Exception:
         pass
     try:
+        fix_units(yh, _num(info.get("forwardPE")), _num(info.get("trailingPE")))
+    except Exception:
+        pass
+    try:
         h = tk.history(period="12y", interval="1mo", auto_adjust=False)["Close"].dropna()
         h = h[h.index.day == 1] if len(h) else h
         yh["pxm"] = {"m0": h.index[0].strftime("%Y-%m"), "c": [round(float(v), 4) for v in h]} if len(h) else None
@@ -817,6 +821,53 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
     except Exception as exc:
         yh["stmt_err"] = repr(exc)[:160]
     return yh
+
+
+def fix_units(yh: dict, fpe_y: float | None, tpe: float | None) -> None:
+    """Schätzungen in falscher Einheit erkennen, wenn auch Yahoos eigenes Forward-KGV davon betroffen ist (dann greift die
+    Prüfung oben nicht, weil beide gleich falsch sind). Zwei Fälle (2.1.2027):
+    1. Währung: Schätzungen und Quartale in Berichtswährung, Kurs in Handelswährung (Kaspi: Tenge gegen Dollar → KGV 0,01).
+    2. Aktiensplit: Schätzungen noch je alter Aktie, Kurs und gemeldete Quartale schon je neuer (Tokyo Electron: Forward-KGV
+       5,6 statt ~26; viele japanische Werte). Erkennung: Yahoos „Vorjahresgewinn“ passt nicht zu den gemeldeten Quartalen
+       dieses Jahres, und erst die Umrechnung macht Forward- und normales KGV zueinander stimmig."""
+    E, q, px, fx = yh.get("est") or {}, yh.get("q") or [], yh.get("px"), yh.get("fx")
+    keys = ("eps0", "eps1", "eps_prev", "eps1_lo", "eps1_hi", "eps_next4")
+    if not px or px <= 0:
+        return
+    e1 = E.get("eps1") or E.get("eps0")
+    # 1. Währung
+    if fx and not .2 <= fx <= 5 and e1 and e1 > 0 and px / e1 < 1 and 2 <= px / (e1 * fx) <= 300:
+        for k in keys:
+            if E.get(k) is not None:
+                E[k] = E[k] * fx
+        t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
+        if t4 and t4 > 0 and px / t4 < 1 and 2 <= px / (t4 * fx) <= 500:
+            yh["q"] = [[d, a * fx] for d, a in q]
+            yh["qe"] = [[d, a * fx] for d, a in yh.get("qe") or []]
+        yh["fpe"] = round(px / E["eps1"], 2) if E.get("eps1") and E["eps1"] > 0 else None
+        yh["est_fx"] = fx
+        return
+    # 2. Aktiensplit (nur gleiche Währung – sonst wäre es Fall 1)
+    if fx and abs(fx - 1) > .02:
+        return
+    ep, lfy, e1 = E.get("eps_prev"), E.get("lfy"), E.get("eps1")
+    if not (ep and ep > 0 and lfy and e1 and e1 > 0 and fpe_y and fpe_y > 0 and tpe and tpe > 0 and len(q) >= 4):
+        return
+    t4 = sum(a for _, a in q[-4:])
+    if not (t4 > 0 and .6 <= px / tpe / t4 <= 1.6):     # gemeldete Quartale müssen zu Yahoos KGV passen
+        return
+    L = date.fromtimestamp(lfy)
+    xs = [a for d, a in q if -272 < (_d(d) - L).days <= 100]
+    if len(xs) != 4 or sum(xs) <= 0:
+        return
+    r = sum(xs) / ep                                   # tatsächlicher Vorjahresgewinn ÷ Yahoos Vorjahresgewinn
+    k = (tpe / fpe_y) / (e1 / ep)                      # vom KGV-Verhältnis unterstelltes Wachstum ÷ geschätztes Wachstum
+    if .02 <= r < .6 and fpe_y / tpe < .35 and not .5 <= k <= 2 and .6 <= k * r <= 1.6 and 5 <= fpe_y / r <= 150:
+        for kk in keys:
+            if E.get(kk) is not None:
+                E[kk] = E[kk] * r
+        yh["fpe"] = round(fpe_y / r, 2)
+        yh["est_split"] = round(r, 4)
 
 
 def tk_rate(a: str, b: str) -> float | None:
