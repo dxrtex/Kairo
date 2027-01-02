@@ -2269,7 +2269,7 @@ html.lt .cx-card { background: rgba(255,255,255,.55); }
 /* Steckbrief: echter Kerzen-Chart wie im Chart-Bereich, auf Wunsch im Vollbild (Wunsch Jonny 2.1.2027) */
 .ss-lw .ss-cv { height: 320px; position: relative; } .ss-lw .ss-cv .note { padding: 20px 0; }
 .ss-rg .ss-b { display: inline-flex; align-items: center; gap: 5px; } .ss-rg .ss-b svg { width: 14px; height: 14px; } .ss-rg a.ss-b { text-decoration: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 11px; font-size: 12.5px; }
-.ss-rg .ss-x { display: none; }
+.ss-rg .ss-x { display: none; } .ss-rg .ss-b { white-space: nowrap; } .ss-lw.ss-fs .ss-rg .ss-x { border: 1px solid var(--line); color: var(--text); }
 .ss-lw.ss-fs { position: fixed; inset: 0; z-index: 9000; margin: 0; background: var(--bg); display: flex; flex-direction: column;
   padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 14px); }
 .ss-lw.ss-fs .ss-cv { flex: 1; height: auto; } .ss-lw.ss-fs .ss-rg { margin-bottom: 10px; flex-wrap: wrap; } .ss-lw.ss-fs .ss-rg .ss-x { display: inline-flex; } .ss-lw.ss-fs .ss-fsb { display: none; }
@@ -5787,8 +5787,11 @@ async function ssMount(t) {
   let c = null; try { c = byTicker(t) || rowOf(t) ? await loadChart(t) : null; } catch (e) { delete chartCache[t]; }
   if (seq !== SSCH.seq || !$("ssCv")) return;
   ssDrop();
-  if (!c || !c.t || c.t.length < 20) {            // kein Tages-Chart vorhanden → Monatslinie wie bisher
-    const b = $("ssBox"); if (b) { const h = sheetChartSvg(t); b.outerHTML = h || ""; } return; }
+  if (!c || !c.t || c.t.length < 20) {            // kein Kairo-Tageschart (Aktie nicht im Abendscan) → echter TradingView-Chart
+    const src = "https://s.tradingview.com/widgetembed/?" + new URLSearchParams({ symbol: tvSym(t), interval: "D", theme: isLight() ? "light" : "dark", style: "1",
+      locale: "de_DE", timezone: "Europe/Berlin", hide_side_toolbar: "1", allow_symbol_change: "0", saveimage: "0", withdateranges: "1", studies: "[]" });
+    el.innerHTML = `<iframe src="${src}" title="Chart ${esc(tkClean(t))}" allowtransparency="true" frameborder="0" scrolling="no" style="width:100%;height:100%;border:0"></iframe>`;
+    const rg = document.querySelector("#ssBox .ss-rg"); if (rg) rg.querySelectorAll("[data-ssr], #ssChg").forEach(x => x.remove()); return; }
   const R = SS_R.some(([k]) => k === state.ssR) ? state.ssR : "252", tf = R === "1260" || R === "all" ? "W" : "D", cc = tfAgg(c, tf), LW = window.LightweightCharts;
   el.innerHTML = "";
   const chart = LW.createChart(el, { ...chartOpts(el), crosshair: { mode: 0 } });
@@ -5800,7 +5803,8 @@ async function ssMount(t) {
   chart.timeScale().setVisibleLogicalRange({ from, to: n + 2 });
   const s0 = cc.c.slice(from).find(v => v != null), last = cc.c[n - 1], ch = $("ssChg");
   if (ch && s0) { ch.className = last >= s0 ? "up" : "down"; ch.textContent = sgnPct(last / s0 - 1, 0); }
-  SSCH.chart = chart; SSCH.ro = new ResizeObserver(() => { if (el.clientWidth && SSCH.chart === chart) chart.applyOptions({ width: el.clientWidth, height: el.clientHeight }); }); SSCH.ro.observe(el);
+  // Beim Vergrößern (Vollbild) denselben Zeitraum zeigen, nicht mehr Kerzen
+  SSCH.chart = chart; SSCH.ro = new ResizeObserver(() => { if (el.clientWidth && SSCH.chart === chart) { chart.applyOptions({ width: el.clientWidth, height: el.clientHeight }); chart.timeScale().setVisibleLogicalRange({ from, to: n + 2 }); } }); SSCH.ro.observe(el);
 }
 function ssFs(on) { SSCH.fs = on; const b = $("ssBox"); if (b) b.classList.toggle("ss-fs", on); document.documentElement.classList.toggle("fs-on", on); }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && SSCH.fs) ssFs(false); });
@@ -11635,8 +11639,14 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.301";
-const APP_NEWS = [["2027.01.301", "Jede Zahl mit drei Quellen geprüft", [
+const APP_VER = "2027.01.302";
+const APP_NEWS = [["2027.01.302", "Score für fast alle, klare Tabellen, echter Chart", [
+  ["Echter Chart im Steckbrief", "Kerzen-Chart wie im Chart-Bereich (3M bis Max, EMA 20/50) mit Vollbild-Knopf; Aktien außerhalb des Scans zeigen den TradingView-Chart."],
+  ["Watchlist mit Score", "Score, Börsenwert, Forward-KGV, Abstand zum 5-Jahres-Schnitt, Kurs/FCF, Wachstum und Marge auf einen Blick – jede Spalte sortierbar, Schnellfilter nach Score-Stufe, Größe und Sektor."],
+  ["Screener aufgeräumt", "Eine Tabelle mit denselben Kernspalten, nach Score sortiert, Schnellfilter Score und Größe. Alle weiteren Filter unter „+ Filter“."],
+  ["Score auch ohne lange Historie", "Fehlt der 5-Jahres-Vergleich (junge Firma, Verlustjahre), vergleicht Kairo mit dem Median der Branche. Mit wenigen prüfbaren Kriterien gibt es einen gekennzeichneten vorläufigen Score statt keinen."],
+  ["Auslandsaktien", "Unilever, BAT, Rio Tinto & Co. werden jetzt aus ihren IFRS-Berichten bei der SEC berechnet; Gewinne je Aktie von ADRs (z. B. Novo Nordisk, Takeda) werden in die Kurswährung umgerechnet."]]],
+ ["2027.01.301", "Jede Zahl mit drei Quellen geprüft", [
   ["Gegenprobe für alle Aktien", "Umsatz, Gewinn, operativer Cashflow und Net Cash aus den SEC-Berichten werden bei jeder Aktie mit Yahoo verglichen; bei Abweichung entscheiden die Yahoo-Quartalsberichte als dritte Quelle."],
   ["Unsichere Zahlen zählen nicht", "Bestätigt keine zweite Quelle unsere Zahl, zählen die davon abhängigen Kriterien nicht – im Steckbrief steht, welche Zahl betroffen ist, mit allen drei Werten."],
   ["Gefundene Fehler behoben", "Fehlende Schulden bei Teva, Applied Digital und Urban Edge; veraltete SEC-Zahlen bei Barrick (jetzt aus den Geschäftsberichten)."]]],
