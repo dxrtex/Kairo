@@ -346,3 +346,41 @@ def test_xcheck_netcash_mehrheit_ersetzt():
     assert o["xc"]["netcash"][3] == "ersetzt" and o["netdebt_ebitda"] == 4.0
     assert o["ev_ebitda"] > 7.4 and o["nc_vs5"] is None and o["roic"] is None     # Historie und ROIC bleiben ausgeblendet
     assert "netcash" not in o["xc_drop"]
+
+
+def test_fix_units_waehrung_kaspi():
+    """Schätzungen und Quartale in Tenge, Kurs in Dollar (Kaspi 2.1.2027: Forward-KGV 0,01)."""
+    from backend.valuecheck import fix_units
+    fx = 0.0019
+    yh = {"px": 88.0, "fx": fx, "est": {"eps0": 5626.7, "eps1": 6341.4, "eps_prev": 5592.0},
+          "q": [["2026-01-20", 1400.0], ["2026-04-20", 1350.0], ["2026-07-20", 1420.0], ["2026-10-20", 1480.0]]}
+    fix_units(yh, 0.01, 0.02)
+    assert 6 < yh["fpe"] < 9
+    assert abs(yh["est"]["eps1"] - 6341.4 * fx) < 1e-6
+    assert abs(sum(a for _, a in yh["q"]) - 5650 * fx) < 1e-6
+
+
+def test_fix_units_split_tokyo_electron():
+    """Schätzungen noch je alter Aktie, Kurs und Quartale je neuer (Tokyo Electron 2.1.2027: Forward-KGV 6,4 statt ~26)."""
+    import datetime as dt
+    from backend.valuecheck import fix_units
+    lfy = dt.datetime(2026, 3, 31).timestamp()
+    q = [["2025-07-30", 33.0], ["2025-10-30", 35.0], ["2026-01-30", 37.0], ["2026-04-30", 38.5],
+         ["2026-07-30", 40.0], ["2026-10-30", 42.0]]
+    t4 = sum(a for _, a in q[-4:])
+    px = 45.66 * t4
+    yh = {"px": px, "est": {"eps0": 908.1, "eps1": 1280.2, "eps_prev": 588.9, "lfy": lfy}, "q": q}
+    fix_units(yh, 6.36, 45.66)
+    assert yh.get("est_split") and 0.2 < yh["est_split"] < 0.3
+    assert 20 < yh["fpe"] < 32
+
+
+def test_fix_units_laesst_stimmige_werte():
+    """Bereinigt vs. GAAP (Cadence) oder normale Aktie: nichts ändern."""
+    import datetime as dt
+    from backend.valuecheck import fix_units
+    lfy = dt.datetime(2025, 12, 31).timestamp()
+    q = [["2025-04-28", 1.57], ["2025-07-28", 1.65], ["2025-10-27", 1.93], ["2026-02-17", 1.99]]
+    yh = {"px": 270.0, "est": {"eps0": 8.1, "eps1": 9.4, "eps_prev": 7.14, "lfy": lfy}, "q": q}
+    fix_units(yh, 28.5, 38.9)
+    assert "est_split" not in yh and "fpe" not in yh and yh["est"]["eps1"] == 9.4
