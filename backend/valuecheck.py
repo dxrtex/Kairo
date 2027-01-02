@@ -68,12 +68,18 @@ STOCK = {  # Stichtags-Werte (Bilanz)
     "lti": ("MarketableSecuritiesNoncurrent", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent", "HeldToMaturitySecuritiesNoncurrent", "DebtSecuritiesNoncurrent"),
     # Anleihen/Kredite: manche Firmen nutzen „Notes“-Tags statt LongTermDebt (1.1.2027 per Gegenprobe gefunden: Teva 12,7 Mrd.,
     # Applied Digital 6,3 Mrd., Urban Edge 1,6 Mrd. fehlten)
-    "ltd": ("LongTermDebtNoncurrent", "LongTermNotesAndLoans", "LongTermNotesPayable"),
-    "ltdc": ("LongTermDebtCurrent", "NotesPayableCurrent", "DebtCurrent"),
+    # Wandelanleihen, Kreditlinien, Senior Notes als Ersatz, wenn der Haupt-Tag an diesem Stichtag fehlt (2.1.2027 per Gegenprobe:
+    # DraftKings, AST SpaceMobile, PTC, Five9 u. a.)
+    "ltd": ("LongTermDebtNoncurrent", "LongTermNotesAndLoans", "LongTermNotesPayable", "ConvertibleDebtNoncurrent", "ConvertibleNotesPayable",
+            "SeniorNotes", "LongTermLineOfCredit", "LongTermDebtAndCapitalLeaseObligationsNoncurrent"),
+    "ltdc": ("LongTermDebtCurrent", "NotesPayableCurrent", "DebtCurrent", "ConvertibleDebtCurrent", "ConvertibleNotesPayableCurrent"),
     "ltdcl": ("LongTermDebtAndCapitalLeaseObligations",),          # Schulden inkl. Finanzierungsleasing (dann nicht doppelt zählen)
     "ltdclc": ("LongTermDebtAndCapitalLeaseObligationsCurrent",),
     "ltd_all": ("LongTermDebt", "NotesAndLoansPayable", "NotesPayable"),
-    "std": ("ShortTermBorrowings", "CommercialPaper"),
+    # Gesamtschulden als Kontrollwert (nur am selben Stichtag): hebt die Summe der Einzelposten an, wenn dort Teile fehlen
+    # (2.1.2027 per Gegenprobe: PTC 1,6 statt 0,03 Mrd., DraftKings 2,2 statt 0,05 Mrd.)
+    "dtot": ("DebtLongtermAndShorttermCombinedAmount", "DebtInstrumentCarryingAmount"),
+    "std": ("ShortTermBorrowings", "CommercialPaper", "LineOfCredit", "FloorPlanNotesPayable"),   # Floor-Plan: Händlerfinanzierung (Autohäuser)
     "opl": ("OperatingLeaseLiability",),
     "opln": ("OperatingLeaseLiabilityNoncurrent",),
     "oplc": ("OperatingLeaseLiabilityCurrent",),
@@ -207,10 +213,17 @@ def _debt(S: dict, e: str | None, recent: bool = False):
         core, fin = (lcl or 0) + (lclc or 0), 0
     else:
         core = (lt or 0) + (ltc or 0) if (lt is not None or ltc is not None) else lta
+        if lt is None and lta is not None and core is not None:
+            core = max(core, lta)    # nur der kurzfristige Teil einzeln gemeldet, Rest steckt in „LongTermDebt“ (PTC, Adobe)
         fin = g("fl") if g("fl") is not None else (g("fln") or 0) + (g("flc") or 0)
+    tot = _at(S["dtot"], e) if e and "dtot" in S else None
+    if tot is not None and tot > (core or 0):
+        core = tot
     if core is None and g("std") is None and g("opl") is None and g("opln") is None and not fin:
         return None
-    lease = g("opl") if g("opl") is not None else (g("opln") or 0) + (g("oplc") or 0)
+    # Leasing: größerer Wert aus Gesamtposten und Einzelteilen (BJ's: alter Gesamtposten 0,05 statt 2,2 Mrd.)
+    parts = (g("opln") or 0) + (g("oplc") or 0)
+    lease = max(g("opl") or 0, parts)
     return (core or 0) + (g("std") or 0) + (lease or 0) + (fin or 0)
 
 
@@ -457,6 +470,10 @@ def five_year(out: dict, src: dict, yh: dict, fx: float) -> dict:
         ni = out.get("ni_ttm")
         r["pe"] = _ratio(out.get("mc") or yh.get("mc"), ni, fx) if ni and ni > 0 else None
     h = pe_history(pxm, ttm_eps_series(q), 5) if len(q) >= 8 else None
+    if not h and len(q) >= 8:                  # kürzere Börsen-/Gewinnhistorie (Börsengang, Abspaltung): 3-Jahres-Schnitt, gekennzeichnet
+        h = pe_history(pxm, ttm_eps_series(q), 3)
+        if h:
+            r["pe5_y"] = 3
     if h:
         r["pe5"], r["pe_vs5"] = h["avg"], _vs(r["pe"], h["avg"])
     # Kurs / freier Cashflow je Geschäftsjahr: Börsenwert am Jahresende (Kurs × Aktienanzahl; Aktiensplits ausgeklammert)
@@ -547,6 +564,10 @@ def derive(sec: dict | None, yh: dict) -> dict:
         if h:
             out[f"fpe{yrs}"] = h["avg"]
             out["fpe_ser"] = h["ser"]                 # Verlauf für den Chart (wie TIKR/Koyfin): 10 Jahre, sonst 5
+    if not out.get("fpe5"):
+        h = fwd_pe_history(yh.get("pxm"), q, e4, 3)
+        if h:
+            out["fpe5"], out["fpe5_y"], out["fpe_ser"] = h["avg"], 3, h["ser"]
     if out["fpe_ntm"] and out.get("fpe5"):
         out["fpe_vs5"] = round(out["fpe_ntm"] / out["fpe5"] - 1, 4)
     # ohne gemeldete Investitionen kein freier Cashflow (sonst würde der operative Cashflow als FCF gelten – Eli Lilly 1.1.2027)
