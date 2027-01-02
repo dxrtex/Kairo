@@ -45,7 +45,7 @@ for (const [d, L] of Object.entries(byD).sort()) {
     const bb = [mpf ? (o.p_fcf > 0 ? o.p_fcf < mpf : o.fcf != null ? false : null) : null, mev && o.ev_ebitda > 0 ? o.ev_ebitda < mev : null,
       mpe ? (o.pe > 0 ? o.pe < mpe : false) : null].filter(v => v != null);
     const ext = !o.fin && ((o.pe > 0 && mpe > 0 && o.pe > 2.5 * mpe) || (o.p_fcf > 0 && mpf > 0 && o.p_fcf > 2.5 * mpf));
-    res.push({ prov, peak: S.peak, b2: bb.length >= 2 ? bb.filter(Boolean).length / bb.length : null, ext, d, tk: x.t, s: t, raw, q: A.q.y / A.q.n, b: A.b.y / A.b.n, R: S.R.filter(r => r.ok != null && r.a !== "f").map(r => [r.l, r.ok]), r: win(o.r12), cap: capK && raw > capK[1] ? capK[0] : "", sec: o.sec, mc: o.mc, r36: o.r36 == null ? null : Math.max(-1, Math.min(6, o.r36)) });
+    res.push({ prov, peak: S.peak, b2: bb.length >= 2 ? bb.filter(Boolean).length / bb.length : null, ext, d, tk: x.t, s: t, raw, q: A.q.y / A.q.n, b: A.b.y / A.b.n, R: S.R.filter(r => r.ok != null && r.a !== "f").map(r => [r.l, r.ok]), r: win(o.r12), cap: capK && raw > capK[1] ? capK[0] : "", sec: o.sec, qn: A.q.n, pev: o.pe_vs5, pfv: o.pfcf_vs5, cyc: VC_CYC.test(String(o.ind || "")), mc: o.mc, r36: o.r36 == null ? null : Math.max(-1, Math.min(6, o.r36)) });
   }
 }
 
@@ -101,7 +101,7 @@ out.push(`Ø Rendite aller bewerteten Aktien je Stichtag: ` + dates.map(d => d.s
 return out.join("\n");
 }
 const all = res.map(x => ({ ...x }));
-const VAR = varianten(res);
+const VAR = varianten(res) + "\n\n---\n\n" + qarp(res);
 console.log([VAR, report(all.map(x => ({ ...x })), 'Rückblick Kairo-Score (Qualität + Bewertung) – alle ab 0,5 Mrd.', false),
   report(all.filter(x => x.mc >= 1e10).map(x => ({ ...x })), 'Nur damals schon große Firmen (ab 10 Mrd. USD Börsenwert am Stichtag)', false),
   report(all.map(x => ({ ...x })), 'Branchenneutral (Mehrrendite gegenüber dem eigenen Sektor)', true),
@@ -140,6 +140,36 @@ function varianten(res) {
       const ic12 = mean(D.map(d => { const xs = L.filter(x => x.d === d); return corr(xs.map(x => x.v), xs.map(x => x.r)); }));
       const ic36 = mean(D3.map(d => { const xs = L.filter(x => x.d === d && x.r36 != null); return corr(xs.map(x => x.v), xs.map(x => x.r36)); }));
       out.push(`| ${name} | ${(hi.length / L.length * 100).toFixed(0)} % | ${P(m(hi, "e12"))} | ${P(m(lo, "e12"))} | ${P(m(hi, "e36"))} | ${P(m(lo, "e36"))} | ${P(m(hi, "e36") - m(lo, "e36"))} | ${beat} von ${D3.length} | ${P(gap("2012", "2018"))} / ${P(gap("2018", "2024"))} | ${P(top)} | ${ic12.toFixed(3).replace(".", ",")} / ${ic36.toFixed(3).replace(".", ",")} |`);
+    }
+    out.push("");
+  }
+  return out.join("\n");
+}
+
+// QARP (2.1.2027): Qualität als Türsteher, Rabatt zur eigenen Historie als Sortierung – hilft der Rabatt innerhalb der Top-Qualität?
+function qarp(res) {
+  const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+  const P = v => v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1).replace(".", ",") + " %";
+  const disc = x => { const v = [x.pev, x.pfv].filter(y => y != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const out = ["# QARP: Top-Qualität allein gegen Top-Qualität mit größtem Rabatt", "", "Top-Qualität = mindestens 80 % der prüfbaren Qualitätskriterien, mindestens 4 prüfbar. Rabatt = Mittel aus KGV und Kurs/FCF gegenüber dem eigenen 5-Jahres-Median (historisch ohne Forward-KGV). Mehrrendite gegenüber dem Ø aller Aktien desselben Stichtags.", ""];
+  for (const [title, L0] of [["Große Firmen (ab 10 Mrd. USD am Stichtag)", res.filter(x => x.mc >= 1e10)], ["Alle (ab 0,5 Mrd. USD)", res]]) {
+    const D = [...new Set(L0.map(x => x.d))].sort(), a12 = {}, a36 = {};
+    D.forEach(d => { const xs = L0.filter(x => x.d === d); a12[d] = mean(xs.map(x => x.r)); const y = xs.filter(x => x.r36 != null); a36[d] = y.length ? mean(y.map(x => x.r36)) : null; });
+    const L = L0.map(x => ({ ...x, e12: x.r - a12[x.d], e36: x.r36 == null || a36[x.d] == null ? null : x.r36 - a36[x.d], ds: disc(x) }));
+    const top = L.filter(x => x.qn >= 4 && x.q >= .8);
+    const groups = [["Top-Qualität (Liste A)", top],
+      ["Liste A, günstigstes Drittel je Stichtag (Liste B)", D.flatMap(d => { const xs = top.filter(x => x.d === d && x.ds != null).sort((a, b) => a.ds - b.ds); return xs.slice(0, Math.ceil(xs.length / 3)); })],
+      ["Liste A, teuerstes Drittel je Stichtag", D.flatMap(d => { const xs = top.filter(x => x.d === d && x.ds != null).sort((a, b) => b.ds - a.ds); return xs.slice(0, Math.ceil(xs.length / 3)); })],
+      ["Liste A mit Rabatt (unter dem eigenen Median)", top.filter(x => x.ds != null && x.ds < 0)],
+      ["Liste A mit Rabatt, ohne Zykliker", top.filter(x => x.ds != null && x.ds < 0 && !x.cyc)],
+      ["Liste A mit Rabatt, nur Zykliker", top.filter(x => x.ds != null && x.ds < 0 && x.cyc)],
+      ["Alle übrigen Aktien", L.filter(x => !(x.qn >= 4 && x.q >= .8))]];
+    out.push("## " + title, "", "| Gruppe | Aktien-Stichtage | Ø je Stichtag | 12 M. Mehrrendite | 3 J. Mehrrendite | 3 J. schlägt Ø (Stichtage) | 3 J. 2012–17 / 2018–23 |", "|---|---|---|---|---|---|---|");
+    for (const [n, G] of groups) {
+      const D3 = D.filter(d => a36[d] != null), m = (xs, k) => mean(xs.map(x => x[k]).filter(v => v != null));
+      const beat = D3.filter(d => { const v = m(G.filter(x => x.d === d), "e36"); return v != null && v > 0; }).length, cnt = D3.filter(d => G.some(x => x.d === d && x.e36 != null)).length;
+      const h = (a, b) => m(G.filter(x => x.d >= a && x.d < b), "e36");
+      out.push(`| ${n} | ${G.length} | ${Math.round(G.length / D.length)} | ${P(m(G, "e12"))} | ${P(m(G, "e36"))} | ${beat} von ${cnt} | ${P(h("2012", "2018"))} / ${P(h("2018", "2024"))} |`);
     }
     out.push("");
   }
