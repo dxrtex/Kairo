@@ -5861,7 +5861,7 @@ const VC_CRIT = [
   ["b", "Kurs / freier Cashflow unter dem 5-Jahres-Schnitt", o => o.fin ? null : o.pfcf_vs5 != null ? o.pfcf_vs5 < 0 : o.fcf != null && o.fcf <= 0 ? false : null],
   // Banken & Versicherungen: Buchwert ist die zentrale Bewertungsgröße (Feedback 2.1.2027) – KBV im Vergleich zur eigenen Branche
   ["b", "KBV unter dem Branchen-Median (Banken & Versicherungen)", o => { const m = vcMedK(o, "pb"); return !o.fin || !(o.pb > 0) || m == null ? null : o.pb < m; }],
-  ["b", "PEG unter 1,5", o => o.eps_g1 != null && o.eps_g1 <= 0 ? false : o.peg != null ? o.peg < 1.5 : null],   // fallender Gewinn: PEG ohne Aussage → nicht erfüllt
+  ["b", "PEG unter 1,5", o => !(o.eps1 > 0) || !(o.fpe_ntm > 0 || o.fpe > 0) ? null : o.eps_g1 != null && o.eps_g1 <= 0 ? false : o.peg != null ? o.peg < 1.5 : null],   // ohne positiven erwarteten Gewinn gibt es kein PEG   // fallender Gewinn: PEG ohne Aussage → nicht erfüllt
   // Ersatz-Kriterien (2.1.2027, Wunsch Jonny: „keine große Aktie ohne Score“): fehlt die 5-Jahres-Historie (junge Firma, Verlustjahre,
   // Auslandsaktie mit nur 4 Berichtsjahren), wird stattdessen mit dem Median der eigenen Branche verglichen – nie beides zugleich
   ["b", "Forward-KGV mindestens 15 % unter dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMedK(o, "fpe"), v = o.fpe_ntm || o.fpe;
@@ -5870,8 +5870,8 @@ const VC_CRIT = [
     return o.fin || o.pfcf_vs5 != null || (o.fcf != null && o.fcf <= 0) || !m || !o.p_fcf ? null : o.p_fcf < m; }],
   ["b", "EV/EBITDA unter dem Branchen-Median (ersatzweise – keine KGV-Historie)", o => { const m = vcMedK(o, "ev_ebitda");
     return o.fin || o.pe_vs5 != null || !m || !(o.ev_ebitda > 0) ? null : o.ev_ebitda < m; }],
-  ["b", "Kurs/Umsatz unter dem Branchen-Median (ersatzweise – noch keine Gewinne)", o => { const v = vcPs(o), m = vcPsMed(o);
-    return o.fin || o.pe != null || o.fpe_ntm != null || v == null || m == null ? null : v < m; }],
+  ["b", "Kurs/Umsatz unter dem Branchen-Median (ersatzweise – kein erwarteter Gewinn)", o => { const v = vcPs(o), m = vcPsMed(o);
+    return o.fin || o.fpe_ntm > 0 || o.fpe > 0 || v == null || m == null ? null : v < m; }],   // greift ohne positiven erwarteten Gewinn (Nebius: KGV 277 aus Einmaleffekt)
   ["q", "Operative Marge über dem Branchen-Median (ersatzweise – keine 5-Jahres-Historie)", o => { const m = vcMedK(o, "om");
     return o.fin || o.om5 != null || o.om == null || m == null ? null : o.om >= m; }]];
 // Branchen-Median aus vc.json (Branche mit mind. 8 Firmen, sonst Sektor)
@@ -5892,7 +5892,7 @@ const A_B = S => S.A.b && S.A.b.n ? S.A.b.y / S.A.b.n : 0;
 const VC_SCW = new WeakMap();
 function vcScore(o, f) {
   if (!o) return null; if (VC_SCW.has(o)) return VC_SCW.get(o);
-  const skip = o.fin ? /Cashflow|Operative Marge|Net Cash|ROIC/ : /Eigenkapitalrendite/;
+  const skip = o.fin ? /Cashflow|Operative Marge|Net Cash|ROIC/ : /Eigenkapitalrendite|KBV unter/;
   // Schätzung unplausibel (z. B. Einheiten bei Yahoo vertauscht): Forward-KGV unter 30 % des KGV → Schätz-Kriterien nicht prüfbar
   // …außer die Analysten erwarten selbst mehr als eine Verdopplung des Gewinns (Erholung wie Take-Two, Charter – echt, kein Fehler)
   // Bereinigte Schätzungen in sich stimmig (Vorjahr, dieses und nächstes Jahr passen zueinander, Forward- und bereinigtes KGV
@@ -5916,8 +5916,12 @@ function vcScore(o, f) {
   // Gewinn-Hoch (2.1.2027, Feedback): hart auf 54 nur, wenn der Gewinn nicht weiter wächst (unter +10 % erwartet) oder die Schätzungen
   // sinken. Wächst er zweistellig weiter (Nvidia +72 %), höchstens 79 – mit Warnhinweis statt „Überzeugt nicht“.
   const cheapLo = raw != null && A.b.y / A.b.n < .5, grows = o.eps_g1 != null && o.eps_g1 >= .10 && !(o.eps_rev90 < 0);
-  const lim = cheapLo ? 54 : peak ? (grows ? 79 : 54) : null, cap = raw != null && lim != null && raw > lim;
-  const res = { sus, gap: gap && adjOk, reit, cap, lim, peak, raw, R, A, prov, t: cap ? lim : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
+  // Absolut sehr teuer (Feedback 2.1.2027, Palantir: Forward-KGV 86 bei Branche 26 – nur gegenüber der eigenen, noch teureren
+  // Vergangenheit „günstig“): Forward-KGV über 40 und über dem 2,5-Fachen des Branchen-Medians → höchstens 64 („Gemischt“)
+  const fX = o.fpe_ntm || o.fpe, fM = vcMedK(o, "fpe"), rich = !o.fin && fX > 40 && fM > 0 && fX > 2.5 * fM;
+  const lims = [cheapLo ? 54 : null, peak ? (grows ? 79 : 54) : null, rich ? 64 : null].filter(x => x != null);
+  const lim = lims.length ? Math.min(...lims) : null, cap = raw != null && lim != null && raw > lim;
+  const res = { sus, gap: gap && adjOk, reit, cap, lim, peak, rich, fX, fM, raw, R, A, prov, t: cap ? lim : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
   VC_SCW.set(o, res); return res;
 }
 // REITs (Immobilien-Trusts): KGV und freier Cashflow sagen dort wenig (Maßstab wäre FFO – nicht kostenlos verfügbar) → kein Score
@@ -5938,12 +5942,15 @@ const vcGrade = s => s == null ? ["Kein Score", ""] : s >= 75 ? ["Überzeugt", "
 // Abweichung vom 5-Jahres-Schnitt: grün, wenn sie in die gute Richtung geht (Bewertung: darunter = günstiger; Qualität: darüber = besser)
 function svDev(now, ref, lowGood, pts) {
   if (pts) {   // Margen, Renditen, Cash Conversion: Abstand in Prozentpunkten (relative % wären bei Schnitt nahe 0 unlesbar, z. B. „14.392 %“)
-    if (now == null || ref == null) return `<span class="muted">–</span>`;
+    if (now == null || ref == null || Math.abs(now) > 5 || Math.abs(ref) > 5) return `<span class="muted">–</span>`;   // jenseits ±500 % nicht aussagekräftig
     const d = (now - ref) * 100, good = lowGood ? d < 0 : d > 0, cls = Math.abs(d) < 1 ? "" : good ? "up" : "down";
     return `<span class="${cls}">${Math.abs(d) < .5 ? "gleich" : `${fmt(Math.abs(d), Math.abs(d) < 10 ? 1 : 0)} Pkt. ${d < 0 ? "darunter" : "darüber"}`}</span>`; }
-  if (now == null || ref == null || !ref || (now > 0) !== (ref > 0)) return `<span class="muted">–</span>`;
-  const r = now / ref - 1, good = lowGood ? r < 0 : r > 0, cls = Math.abs(r) < .02 ? "" : good ? "up" : "down";
-  return `<span class="${cls}">${Math.abs(r) < .005 ? "gleich" : `${Math.abs(r) > 9.99 ? "über 999 %" : pct(Math.abs(r), 0)} ${r < 0 ? "darunter" : "darüber"}`}</span>`;
+  if (now == null || ref == null || !ref) return `<span class="muted">–</span>`;
+  // Abstand relativ zum Betrag des Schnitts: bei negativen Werten (Cashflow −12,4 Mrd. gegen Ø −0,7 Mrd.) heißt „mehr Minus“ darunter
+  // und schlechter (Feedback 2.1.2027, Nebius: stand fälschlich grün „über 999 % darüber“). Vorzeichenwechsel → Worte.
+  if ((now > 0) !== (ref > 0)) { const up = now > ref, good = lowGood ? !up : up; return `<span class="${good ? "up" : "down"}">${up ? "jetzt positiv" : "jetzt negativ"}</span>`; }
+  const r = (now - ref) / Math.abs(ref), good = lowGood ? r < 0 : r > 0, cls = Math.abs(r) < .02 ? "" : good ? "up" : "down";
+  return `<span class="${cls}">${Math.abs(r) < .005 ? "gleich" : Math.abs(r) > 9.99 ? (r > 0 ? "weit darüber (über 10×)" : "weit darunter") : `${pct(Math.abs(r), 0)} ${r < 0 ? "darunter" : "darüber"}`}</span>`;
 }
 // Margen-Abstand in Prozentpunkten mit beiden Werten („20,1 % statt Ø 9,6 % – 10,5 Pkt. darüber“): relative Prozent wie „912 %“
 // sind bei kleinen Ausgangsmargen unlesbar (Feedback 2.1.2027, Siemens Energy)
@@ -5951,13 +5958,18 @@ function svDev(now, ref, lowGood, pts) {
 // das zweite (bei Nvidia endet das Geschäftsjahr 2027 schon im Januar 2027) – beide zu nennen vermeidet die Verwechslung (Feedback 2.1.2027)
 function fyGrowth(DV, o, nfyL) {
   const E = ((DV && DV.fy) || {}).e || [], e0 = E[0], e1 = E[1], g = (a, b) => a != null && b > 0 ? a / b - 1 : null;
-  const r0 = e0 ? g(e0.rev, e0.rev_prev) : null, p0 = e0 ? g(e0.eps, e0.eps_prev) : null;
-  if (e0 && e1 && e0.y && e1.y && (r0 != null || p0 != null))
-    return [o.rev_g1 != null ? `Umsatz ${e0.y}e ${r0 != null ? sgnPct(r0, 0) + " und " : ""}${e1.y}e ${sgnPct(o.rev_g1, 0)}` : "",
-      o.eps_g1 != null ? `Gewinn je Aktie ${e0.y}e ${p0 != null ? sgnPct(p0, 0) + " und " : ""}${e1.y}e ${sgnPct(o.eps_g1, 0)}` : ""];
-  return [o.rev_g1 != null ? `${nfyL} ${sgnPct(o.rev_g1, 0)}` : "", o.eps_g1 != null ? `Gewinn je Aktie ${e1 && e1.y ? e1.y + "e " : ""}${sgnPct(o.eps_g1, 0)}` : ""];
+  const r0 = e0 ? g(e0.rev, e0.rev_prev) : null, p0 = e0 ? gLbl(e0.eps_prev, e0.eps) : null, p1 = gLbl(o.eps0, o.eps1);
+  const two = (lbl, a, b) => a == null && b == null ? "" : e0 && e1 && e0.y && e1.y ? `${lbl} ${[a != null ? `${e0.y}e ${gTxt(a)}` : "", b != null ? `${e1.y}e ${gTxt(b)}` : ""].filter(Boolean).join(" und ")}` : b != null ? `${lbl} ${gTxt(b)}` : "";
+  return [two("Umsatz", r0, o.rev_g1), two("Gewinn je Aktie", p0, p1)];
 }
 const omPP = o => `mit ${pct(o.om, 1)} um ${fmt((o.om - o.om5) * 100, 1)} Prozentpunkte über dem eigenen Schnitt (${svN(o.om5_n)} ${pct(o.om5, 1)})`;
+// Wachstum robust (Feedback 2.1.2027, Nebius: 0,08 → −5,29 ergab „−6.713 %“): nur bei positiver Basis und positivem Wert als
+// Prozent, sonst in Worten; über ±999 % gekappt
+const gLbl = (prev, now) => { if (prev == null || now == null) return null;
+  if (prev > 0 && now > 0) return now / prev - 1;
+  if (prev > 0) return "in den Verlust"; if (now > 0) return "Gewinnwende";
+  return now > prev ? "Verlust kleiner" : now < prev ? "Verlust größer" : "unverändert"; };
+const gTxt = g => g == null ? "" : typeof g === "string" ? g : Math.abs(g) > 9.99 ? (g > 0 ? "über +999 %" : "unter −999 %") : sgnPct(g, 0);
 const svN = n => n && n < 5 ? `Ø ${n} J.` : "Ø 5 J.";
 function sheetSec(id, n, title, sub, body, A) {
   const s = A && A.n ? `<span class="sv-hs ${A.y / A.n >= .75 ? "up" : A.y / A.n < .5 ? "down" : ""}">${A.y} von ${A.n} Kriterien</span>` : "";
@@ -5974,18 +5986,18 @@ function sheetCrit(S, a) { const L = S ? S.R.filter(x => x.a === a) : []; if (!L
 const svRow = (l, sub, now, ref, dev) => `<div class="sv-r"><div class="sv-l"><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</div><b>${now}</b><em>${ref}</em><div class="sv-d">${dev}</div></div>`;
 const svHead = () => `<div class="sv-r sv-rh"><div class="sv-l"><span>Kennzahl</span></div><b>Heute</b><em>Schnitt</em><div class="sv-d">Abweichung</div></div>`;
 // Forecast-Karte wie bei StockAnalysis: Wert, Wachstum, „von …“
-const svCard = (l, v, g, from) => `<div class="sv-fc"><span>${l}</span><b>${v}</b>${g != null ? `<em class="${g >= 0 ? "up" : "down"}">${g >= 0 ? "↑" : "↓"} ${pct(Math.abs(g), 1)}</em>` : ""}${from ? `<small>von ${from}</small>` : ""}</div>`;
+const svCard = (l, v, g, from) => `<div class="sv-fc"><span>${l}</span><b>${v}</b>${g == null ? "" : typeof g === "string" ? `<em class="${/Wende|kleiner/.test(g) ? "up" : /Verlust/.test(g) ? "down" : ""}">${g}</em>` : `<em class="${g >= 0 ? "up" : "down"}">${g >= 0 ? "↑" : "↓"} ${Math.abs(g) > 9.99 ? "über 999 %" : pct(Math.abs(g), 1)}</em>`}${from ? `<small>von ${from}</small>` : ""}</div>`;
 function sheetTable(DV, o) {
   const F = DV.fy, H = DV.hist || {}; if (!F || !F.y || !F.y.length) return "";
   const E = F.e || [], Y = F.y.concat(E.map(e => e.y)), n = F.y.length, cur = o.fcur || o.cur || "";
-  const bn = svAmt, pc = v => v == null ? "–" : `<span class="${v < 0 ? "down" : ""}">${sgnPct(v, 1)}</span>`;
+  const bn = svAmt, pc = v => v == null ? "–" : typeof v === "string" ? `<span class="${/Wende|kleiner/.test(v) ? "up" : /Verlust/.test(v) ? "down" : "muted"}">${v}</span>` : `<span class="${v < 0 ? "down" : ""}">${Math.abs(v) > 9.99 ? (v > 0 ? "über +999 %" : "unter −999 %") : sgnPct(v, 1)}</span>`;
   const hi = (H.y || []).indexOf(F.y[0]), revPrev0 = hi > 0 ? (H.rev || [])[hi - 1] : null;
   const g = (L, i, prev0) => { const a = i === 0 ? prev0 : L[i - 1], b = L[i]; return a != null && b != null && a > 0 ? b / a - 1 : null; };
   const rev = F.rev.concat(E.map(e => e.rev)), eps = F.eps.concat(E.map(e => e.eps));
   const rows = [["Umsatz", rev.map(bn)], ["Umsatzwachstum", rev.map((_, i) => pc(i === n && E[0] && E[0].rev_prev ? (E[0].rev != null ? E[0].rev / E[0].rev_prev - 1 : null) : g(rev, i, revPrev0)))],
-    ["Operatives Ergebnis", F.oi.map(bn).concat(E.map(() => "–"))], ["Operative Marge", F.oi.map((x, i) => x != null && F.rev[i] ? pct(x / F.rev[i], 1) : "–").concat(E.map(() => "–"))],
+    ["Operatives Ergebnis", F.oi.map(bn).concat(E.map(() => "–"))], ["Operative Marge", F.oi.map((x, i) => x != null && F.rev[i] ? (x / F.rev[i] < -1 ? `<span class="down">unter −100 %</span>` : pct(x / F.rev[i], 1)) : "–").concat(E.map(() => "–"))],
     ["Nettogewinn", F.ni.map(bn).concat(E.map(() => "–"))], ["Gewinn je Aktie", eps.map(v => v == null ? "–" : fmt(v, 2))],
-    ["Gewinnwachstum", eps.map((_, i) => pc(i === n && E[0] && E[0].eps_prev ? (E[0].eps != null ? E[0].eps / E[0].eps_prev - 1 : null) : g(eps, i, null)))],
+    ["Gewinnwachstum", eps.map((_, i) => pc(i === n && E[0] && E[0].eps_prev != null ? gLbl(E[0].eps_prev, E[0].eps) : i === 0 ? null : gLbl(eps[i - 1], eps[i])))],
     ["KGV¹", F.pe.concat(E.map(e => e.pe)).map(v => v == null ? "–" : fmt(v, 1))], ["Freier Cashflow", F.fcf.map(bn).concat(E.map(() => "–"))],
     ["Analysten", F.y.map(() => "–").concat(E.map(e => e.n || "–"))]];
   return `<div class="tscroll sv-ts"><table class="ptab sv-t"><thead><tr><th>Geschäftsjahr</th>${Y.map((y, i) => `<th class="${i >= n ? "e" : ""}">${esc(y)}${i >= n ? "e" : ""}</th>`).join("")}</tr></thead>
@@ -6010,7 +6022,7 @@ function sheetHtml(t) {
       ${S && S.t != null ? `<button class="sv-badge ${gc}" data-ssgo="u" title="Score aus festen Kriterien – Bereich 4"><b>${S.t}</b><small>Score${S.prov ? " (vorläufig)" : ""} · ${gl}</small>${(rk => rk ? `<small>Platz ${fmt(rk.i, 0)} von ${fmt(rk.n, 0)}</small>` : "")(vcRank(t))}</button>` : ""}</div>
     <div class="ss-pf">${pf("1 W.", r.d5)}${pf("1 M.", r.m1)}${pf("3 M.", r.m3)}${pf("YTD", r.ytd)}${pf("52 W.", f.w52)}</div>
     ${sheetChart(t)}
-    <div class="ss-ks">${k("Börsenwert", r.mc || f.mc ? fmtCap(r.mc || f.mc).replace(" $", "") + " $" : null, capLocal(r.mc || f.mc, cur))}${k("Dividende", dy ? pct(dy, 2) : dy === 0 || f.dr === 0 ? "keine" : null)}
+    <div class="ss-ks">${k("Börsenwert", r.mc || f.mc ? fmtCap(r.mc || f.mc).replace(" $", "") + " $" : null, capLocal(r.mc || f.mc, cur))}${k("Dividende", dy > .25 ? `<span class="muted" title="Rendite über 25 % – vermutlich Datenfehler">unplausibel</span>` : dy ? pct(dy, 2) : dy === 0 || f.dr === 0 ? "keine" : null)}
       ${k("Vom 52-W.-Hoch", dh != null ? sgnPct(dh, 0) : null, null, dh != null && dh < -.2 ? "down" : "")}${k("Nächste Zahlen", ed ? dateDE(ed) : null, ed ? (daysUntil(ed) === 0 ? "heute" : `in ${daysUntil(ed)} Tagen`) : "")}</div>
     ${has ? `<nav class="sv-nav">${[["f", "1 Forecast"], ["q", "2 Qualität"], ["b", "3 Bewertung"], ["u", "4 Urteil"]].map(([k2, l]) => `<button data-ssgo="${k2}">${l}</button>`).join("")}</nav>` : ""}</div>`;
   if (!has) return `<div class="ss" data-ss="${esc(t)}">${top}<div class="hcard"><div class="note" style="margin:0">${getJson("vc.json") === undefined ? "Bewertungsdaten laden …" : "Für diese Aktie gibt es noch keine Bewertungsdaten – sie kommen mit dem wöchentlichen Lauf."}</div></div>${ds ? `<div class="hcard ss-ab"><div class="ct-nh">Über das Unternehmen</div><p class="co-desc open">${esc(ds)}</p></div>` : ""}</div>`;
@@ -6020,11 +6032,11 @@ function sheetHtml(t) {
   const b1 = `<div class="sv-sub">Analysten</div><div id="ssAn" data-t="${esc(t)}">${coAHtml(t) || `<div class="note" style="margin:0">Keine Analysten-Einstufungen.</div>`}</div>
     <div class="sv-sub">Umsatz und Gewinn je Aktie</div><div class="sv-fcs">${svCard(`Umsatz ${y0 || "dieses Jahr"}`, bs(o.rev0), o.rev0 && o.rev_prev ? o.rev0 / o.rev_prev - 1 : null, o.rev_prev ? bs(o.rev_prev) : "")}
       ${svCard(`Umsatz ${y1 || "nächstes Jahr"}`, bs(o.rev1), o.rev_g1, o.rev0 ? bs(o.rev0) : "")}
-      ${svCard(`Gewinn je Aktie ${y0 || "dieses Jahr"}`, nm(o.eps0, 2), o.eps0 != null && o.eps_prev > 0 ? o.eps0 / o.eps_prev - 1 : null, o.eps_prev != null ? fmt(o.eps_prev, 2) : "")}
-      ${svCard(`Gewinn je Aktie ${y1 || "nächstes Jahr"}`, nm(o.eps1, 2), o.eps_g1, o.eps0 != null ? fmt(o.eps0, 2) : "")}</div>
-    <div class="sv-ln">${[o.n_an ? `${o.n_an} Analysten` : "", o.eps_g1_lo != null && o.eps_g1_hi != null ? `Spanne Gewinn ${sgnPct(o.eps_g1_lo, 0)} bis ${sgnPct(o.eps_g1_hi, 0)}` : "",
-      o.eps_rev90 != null ? `Gewinnschätzung in 90 Tagen <b class="${o.eps_rev90 <= -.03 ? "down" : o.eps_rev90 >= .03 ? "up" : ""}">${sgnPct(o.eps_rev90, 1)}</b>` : "",
-      o.beat ? `Schätzung geschlagen in <b class="${o.beat[0] / o.beat[1] >= .75 ? "up" : o.beat[0] / o.beat[1] < .5 ? "down" : ""}">${o.beat[0]} von ${o.beat[1]}</b> Quartalen (Ø ${sgnPct(o.beat[2], 1)})` : ""].filter(Boolean).join(" · ")}</div>
+      ${svCard(`Gewinn je Aktie ${y0 || "dieses Jahr"}`, nm(o.eps0, 2), gLbl(o.eps_prev, o.eps0), o.eps_prev != null ? fmt(o.eps_prev, 2) : "")}
+      ${svCard(`Gewinn je Aktie ${y1 || "nächstes Jahr"}`, nm(o.eps1, 2), gLbl(o.eps0, o.eps1), o.eps0 != null ? fmt(o.eps0, 2) : "")}</div>
+    <div class="sv-ln">${[o.n_an ? `${o.n_an} Analysten` : "", o.eps_g1_lo != null && o.eps_g1_hi != null && o.eps0 > 0 && o.eps1 > 0 && o.eps_g1_lo > -1 && o.eps_g1_hi < 9.99 ? `Spanne Gewinn ${sgnPct(o.eps_g1_lo, 0)} bis ${sgnPct(o.eps_g1_hi, 0)}` : "",
+      o.eps_rev90 != null ? `Gewinnschätzung in 90 Tagen <b class="${o.eps_rev90 <= -.03 ? "down" : o.eps_rev90 >= .03 ? "up" : ""}">${Math.abs(o.eps_rev90) > 1 ? (o.eps_rev90 < 0 ? "stark gesenkt" : "stark erhöht") : sgnPct(o.eps_rev90, 1)}</b>` : "",
+      o.beat ? `Schätzung geschlagen in <b class="${o.beat[0] / o.beat[1] >= .75 ? "up" : o.beat[0] / o.beat[1] < .5 ? "down" : ""}">${o.beat[0]} von ${o.beat[1]}</b> Quartalen ${Math.abs(o.beat[2]) <= 2 ? ` (Ø ${sgnPct(o.beat[2], 1)})` : ""}` : ""].filter(Boolean).join(" · ")}</div>
     <div class="sv-ln">Umsatz in ${esc(fc)}, Gewinn je Aktie in ${esc(cur)} · Analysten-Konsens von Yahoo Finance</div>
     ${sheetTable(DV, o)}
     <div class="sv-sub">Forward-KGV der letzten 5 Jahre</div>${svHead()}${svRow("Forward-KGV", "Kurs / erwarteter Gewinn der nächsten 12 Monate", nm(fpe), o.fpe5 ? `${svN(o.fpe5_y)} ${fmt(o.fpe5, 1)}` : "–", svDev(fpe, o.fpe5, 1))}
@@ -6035,9 +6047,9 @@ function sheetHtml(t) {
       ${svRow("Aktienanzahl in 3 Jahren", o.sh3 == null ? "" : o.sh3 <= -.01 ? "Rückkäufe – dein Anteil wächst" : o.sh3 >= .02 ? "Verwässerung – dein Anteil schrumpft" : "stabil", o.sh3 == null ? "–" : sgnPct(o.sh3, 1), "–", "")}
       <div class="co-note">Bank/Versicherung: freier Cashflow, Marge und Net Cash sind hier nicht aussagekräftig.</div>${sheetCrit(S, "q")}`
     : `${svHead()}${svRow("Freier Cashflow", `letzte 12 Monate, in ${esc(fc)}${o.fcf_m != null ? ` · ${pct(o.fcf_m, 1)} vom Umsatz` : ""}`, bs(o.fcf), o.fcf5 != null ? `${svN(o.fcf5_n)} ${bs(o.fcf5)}` : "–", svDev(o.fcf, o.fcf5, 0))}
-      ${svRow("Cash Conversion", "freier Cashflow / Nettogewinn · Kriterium ab 80 %", o.cconv != null ? pct(o.cconv, 0) : o.ni_ttm != null && o.ni_ttm <= 0 ? `<span class="muted">Verlust</span>` : "–", o.cc5 != null ? `${svN(o.cc5_n)} ${pct(o.cc5, 0)}` : "–", svDev(o.cconv, o.cc5, 0, 1))}
-      ${svRow("Operative Marge", "letzte 12 Monate", pp(o.om), o.om5 != null ? `${svN(o.om5_n)} ${pct(o.om5, 1)}` : "–", svDev(o.om, o.om5, 0, 1))}
-      ${svRow(o.netcash != null && o.netcash < 0 ? "Nettoschulden" : "Net Cash", o.netcash == null ? "" : `${o.netcash >= 0 ? "Barmittel + Anlagen − Finanzschulden" : o.netdebt_ebitda != null ? `${fmt(o.netdebt_ebitda, 1)} × EBITDA` : "Finanzschulden − Barmittel"}, in ${esc(fc)}`, o.netcash == null ? "–" : bs(o.netcash < 0 ? -o.netcash : o.netcash), o.nc5 != null ? `${svN(o.nc5_n)} ${o.nc5 < 0 ? bs(-o.nc5) + (o.netcash >= 0 ? " Schulden" : "") : bs(o.nc5) + (o.netcash < 0 ? " Net Cash" : "")}` : "–", (o.netcash < 0) === (o.nc5 < 0) ? svDev(Math.abs(o.netcash), Math.abs(o.nc5 || 0), o.netcash < 0) : `<span class="${o.netcash >= 0 ? "up" : "down"}">${o.netcash >= 0 ? "jetzt schuldenfrei" : "jetzt verschuldet"}</span>`)}
+      ${svRow("Cash Conversion", "freier Cashflow / Nettogewinn · Kriterium ab 80 %", o.fcf != null && o.fcf < 0 ? `<span class="down">negativer Cashflow</span>` : o.cconv != null ? pct(o.cconv, 0) : o.ni_ttm != null && o.ni_ttm <= 0 ? `<span class="muted">Verlust</span>` : "–", o.cc5 != null && Math.abs(o.cc5) <= 5 ? `${svN(o.cc5_n)} ${pct(o.cc5, 0)}` : "–", o.fcf != null && o.fcf < 0 ? `<span class="muted">–</span>` : svDev(o.cconv, o.cc5, 0, 1))}
+      ${svRow("Operative Marge", "letzte 12 Monate", o.om != null && o.om < -1 ? `<span class="down">unter −100 %</span>` : pp(o.om), o.om5 != null ? `${svN(o.om5_n)} ${o.om5 < -1 ? "unter −100 %" : pct(o.om5, 1)}` : "–", svDev(o.om, o.om5, 0, 1))}
+      ${svRow(o.netcash != null && o.netcash < 0 ? "Nettoschulden" : "Net Cash", o.netcash == null ? "" : `${o.netcash >= 0 ? "Barmittel + Anlagen − Finanzschulden" : o.netdebt_ebitda != null ? `${fmt(o.netdebt_ebitda, 1)} × EBITDA${o.om != null && o.om < 0 ? " (EBITDA positiv nur durch hohe Abschreibungen)" : ""}` : "Finanzschulden − Barmittel"}, in ${esc(fc)}`, o.netcash == null ? "–" : bs(o.netcash < 0 ? -o.netcash : o.netcash), o.nc5 != null ? `${svN(o.nc5_n)} ${o.nc5 < 0 ? bs(-o.nc5) + (o.netcash >= 0 ? " Schulden" : "") : bs(o.nc5) + (o.netcash < 0 ? " Net Cash" : "")}` : "–", (o.netcash < 0) === (o.nc5 < 0) ? svDev(Math.abs(o.netcash), Math.abs(o.nc5 || 0), o.netcash < 0) : `<span class="${o.netcash >= 0 ? "up" : "down"}">${o.netcash >= 0 ? "jetzt schuldenfrei" : "jetzt verschuldet"}</span>`)}
       ${svRow("Kapitalrendite (ROIC)", "operatives Ergebnis nach Steuern / eingesetztes Kapital", pp(o.roic), ro5 != null ? `Ø 5 J. ${pct(ro5, 1)}` : "–", svDev(o.roic, ro5, 0, 1))}
       ${svRow("Aktienanzahl in 3 Jahren", o.sh3 == null ? "" : o.sh3 <= -.01 ? "Rückkäufe – dein Anteil wächst" : o.sh3 >= .02 ? "Verwässerung – dein Anteil schrumpft" : "stabil", o.sh3 == null ? "–" : `<span class="${o.sh3 <= -.01 ? "up" : o.sh3 > .02 ? "down" : ""}">${sgnPct(o.sh3, 1)}</span>`, "–", "")}
       ${sheetCrit(S, "q")}`;
@@ -6045,7 +6057,9 @@ function sheetHtml(t) {
   const [md, mdl] = vcMed(o);
   const b3 = `${svHead()}${svRow("KGV", `letzte 12 Monate, bereinigt${f.pe > 0 && Math.abs(f.pe / (o.pe || f.pe) - 1) > .15 ? ` · nach Rechnungslegung ${fmt(f.pe, 1)}` : ""}`, o.pe ? nm(o.pe) : f.pe != null && f.pe <= 0 ? `<span class="down">Verlust</span>` : "–", o.pe5 ? `${svN(o.pe5_y)} ${fmt(o.pe5, 1)}` : "–", svDev(o.pe, o.pe5, 1))}
     ${svRow("Forward-KGV", `nächste 12 Monate${md.fpe ? ` · ${mdl} ${fmt(md.fpe, 1)}` : ""}`, nm(fpe), o.fpe5 ? `${svN(o.fpe5_y)} ${fmt(o.fpe5, 1)}` : "–", svDev(fpe, o.fpe5, 1))}
-    ${o.fin ? "" : svRow("Kurs / freier Cashflow", `${o.fcf_yield ? `FCF-Rendite ${pct(o.fcf_yield, 1)}` : ""}${md.p_fcf ? ` · ${mdl} ${fmt(md.p_fcf, 1)}` : ""}`, o.p_fcf ? nm(o.p_fcf) : o.fcf != null && o.fcf <= 0 ? `<span class="down">negativ</span>` : "–", o.pfcf5 ? `${svN(o.pfcf5_n)} ${fmt(o.pfcf5, 1)}` : "–", svDev(o.p_fcf, o.pfcf5, 1))}
+    ${!o.fin && o.pe_vs5 == null && o.ev_ebitda > 0 && vcMedK(o, "ev_ebitda") != null ? svRow("EV/EBITDA", "Unternehmenswert / EBITDA · ersatzweise, keine KGV-Historie", nm(o.ev_ebitda, 1), `Branche ${fmt(vcMedK(o, "ev_ebitda"), 1)}`, svDev(o.ev_ebitda, vcMedK(o, "ev_ebitda"), 1)) : ""}
+    ${!o.fin && !(o.fpe_ntm > 0 || o.fpe > 0) && vcPs(o) != null && vcPsMed(o) != null ? svRow("Kurs / Umsatz (KUV)", "Börsenwert / Umsatz · ersatzweise, kein erwarteter Gewinn", nm(vcPs(o), 1), `Branche ${fmt(vcPsMed(o), 1)}`, svDev(vcPs(o), vcPsMed(o), 1)) : ""}
+    ${o.fin ? "" : svRow("Kurs / freier Cashflow", [o.fcf_yield && o.fcf_yield < 1 ? `FCF-Rendite ${pct(o.fcf_yield, 1)}` : "", md.p_fcf ? `${mdl} ${fmt(md.p_fcf, 1)}` : ""].filter(Boolean).join(" · "), o.p_fcf ? nm(o.p_fcf) : o.fcf != null && o.fcf <= 0 ? `<span class="down">negativ</span>` : "–", o.pfcf5 ? `${svN(o.pfcf5_n)} ${fmt(o.pfcf5, 1)}` : "–", svDev(o.p_fcf, o.pfcf5, 1))}
     ${svRow("PEG", "Forward-KGV / Gewinnwachstum p. a. · Kriterium unter 1,5", o.peg ? nm(o.peg, 2) : "–", o.peg5 ? `${svN(o.peg5_n)} ${fmt(o.peg5, 2)}` : "–", svDev(o.peg, o.peg5, 1))}
     ${sheetCrit(S, "b")}`;
   // 4 Urteil
@@ -6061,6 +6075,7 @@ function sheetHtml(t) {
   if (S.prov) warn.push(`Vorläufiger Score: nicht in jedem Bereich genug prüfbare Kriterien (${["f", "q", "b"].map(a => `${VC_AREA[a]} ${S.A[a].n}`).join(", ")}) – meist fehlt die 5-Jahres-Historie. Er kann sich mit neuen Berichten noch deutlich ändern.`);
   if (S.cap && S.peak && S.lim === 79) warn.push(`Zykliker-Risiko beachten – Score auf 79 begrenzt (sonst ${S.raw}): Die operative Marge liegt ${omPP(o)}. Weil die Analysten weiter ${sgnPct(o.eps_g1, 0)} Gewinnwachstum erwarten und die Schätzungen nicht sinken, gilt das noch nicht als Gewinn-Hochpunkt – aber ein Rückgang der Marge würde das KGV schnell verteuern.`);
   else if (S.cap && S.peak && A_B(S) >= .5) warn.push(`Score auf 54 begrenzt (sonst ${S.raw}): Die operative Marge liegt ${omPP(o)} und der Gewinn wächst kaum noch${o.eps_rev90 < 0 ? " bzw. die Schätzungen sinken" : ""} – typisch für den Gewinn-Hochpunkt. Ein niedriges KGV ist dann kein echter Rabatt.`);
+  else if (S.cap && S.rich && S.lim === 64) warn.push(`Score auf 64 begrenzt (sonst ${S.raw}): Das Forward-KGV von ${fmt(S.fX, 1)} ist ${fmt(S.fX / S.fM, 1)}-mal so hoch wie der Branchen-Median (${fmt(S.fM, 1)}). Günstiger als die eigene Vergangenheit heißt hier nicht günstig – die Erwartungen sind schon hoch eingepreist.`);
   else if (S.cap) warn.push(`Score auf 54 begrenzt: Nur ${B.y} von ${B.n} Bewertungskriterien erfüllt – ohne Bewertung wären es ${S.raw}. Eine teure Aktie gilt nie als „überzeugend“.`);
   if (S.cap && S.peak) { /* Zykliker-Hinweis steht schon oben */ }
   else if (vcCyc(o, DV) && o.om != null && o.om5 > 0 && o.om / o.om5 - 1 >= .25) warn.push(`Zykliker am möglichen Gewinn-Hoch: Die operative Marge liegt ${omPP(o)}. Bei schwankenden Gewinnen ist das KGV oft genau am Hochpunkt am niedrigsten – danach sinken die Gewinne.`);
@@ -6084,6 +6099,7 @@ function sheetHtml(t) {
     !o.fin && o.fcf_m != null ? `freier Cashflow ${pct(o.fcf_m, 0)} vom Umsatz` : o.fin && o.roe != null ? `Eigenkapitalrendite ${pct(o.roe, 0)}` : ""].filter(Boolean);
   if (S.cap && S.peak && S.lim === 79 && br >= .5) head = "Günstig mit Zykliker-Risiko";
   else if (S.cap && S.peak && br >= .5) head = "Vorsicht trotz günstigem KGV";
+  else if (S.cap && S.rich && S.lim === 64) head = "Stark, aber absolut teuer";
   else if (S.cap && br >= .5) head = "Zu wenig Bewertungsvorteil";
   const fazit = head && S.t != null ? `<div class="sv-fz"><b>${esc(head)}:</b> ${esc(facts.join(", "))}.</div>` : "";
   const calc = S.t != null ? `<div class="sv-calc">${["f", "q", "b"].map(a => `${VC_AREA[a]} ${S.A[a].y}/${S.A[a].n}`).join(" · ")} → (${["f", "q", "b"].map(a => pct(S.A[a].y / S.A[a].n, 0)).join(" + ")}) / 3 = ${S.raw}${S.cap ? ` → begrenzt auf ${S.lim}` : ""}</div>` : "";
@@ -6106,13 +6122,16 @@ function sheetHtml(t) {
       <li>Der Score ordnet Aktien nach heutigen Zahlen. Ob ein höherer Score später mehr Rendite bringt, ist nicht getestet – er ist eine Auswahlhilfe, kein Kaufsignal.</li></ul></details>
     <div class="vc-src">Quellen: ${o.src === "SEC" ? `Pflichtberichte der SEC, letzte 12 Monate bis ${dateDE(o.ttm_end)}` : o.src === "Yahoo" ? (o.ttm_ann ? `Jahresbericht über Yahoo Finance, Geschäftsjahr bis ${dateDE(o.ttm_end)} (Firma meldet halbjährlich)` : `Geschäftsberichte über Yahoo Finance, bis ${dateDE(o.ttm_end)}`) : "keine Berichtszahlen"} · Analysten-Konsens und Kurse von Yahoo Finance · Stand ${(getJson("vc.json") || {}).generated ? dateDE(getJson("vc.json").generated) : "–"}</div>
     <button class="btn ghost sm" data-ssscr style="margin-top:10px">Zur Rangliste aller Aktien</button>`;
-  return `<div class="ss" data-ss="${esc(t)}">${top}
+  return svCap(`<div class="ss" data-ss="${esc(t)}">${top}
     ${sheetSec("f", 1, "Forecast", "Was erwarten die Analysten?", b1, S.A.f)}
     ${sheetSec("q", 2, "Qualität", "Verdient die Firma gut – und wird es besser?", b2, S.A.q)}
     ${sheetSec("b", 3, "Bewertung", "Ist die Aktie gemessen an ihrer eigenen Geschichte günstig?", b3, S.A.b)}
     ${sheetSec("u", 4, "Urteil", "Feste Kriterien, Score 0–100", b4, null)}
-    ${ds ? `<div class="hcard ss-ab"><div class="ct-nh">Über das Unternehmen</div><p class="co-desc open">${esc(ds)}</p></div>` : ""}</div>`;
+    ${ds ? `<div class="hcard ss-ab"><div class="ct-nh">Über das Unternehmen</div><p class="co-desc open">${esc(ds)}</p></div>` : ""}</div>`);
 }
+// Schutzschicht (2.1.2027, „bei keiner Aktie“): Prozentwerte ab 1.000 % sind bei winziger Basis immer Unsinn – im sichtbaren Text
+// des Steckbriefs werden sie zu „über +999 %“ / „unter −999 %“ (Attribute und Stile bleiben unberührt)
+const svCap = h => h.replace(/>([^<]+)</g, (m, s) => ">" + s.replace(/([+−-]?)\d{1,3}(?:\.\d{3})+(?:,\d+)?\s?%/g, (x, sg) => sg === "-" || sg === "−" ? "unter −999 %" : sg === "+" ? "über +999 %" : "über 999 %") + "<");
 // Überall in der App (Heute, Watchlist, Depot, Markt, News, Kalender, Insider …): Antippen einer Aktie öffnet den Steckbrief –
 // nicht mehr die alte Strategie-Karte. Ausdrückliche Chart-Knöpfe (data-chartgo, „Chart & Details“) führen weiter zum Chart.
 document.addEventListener("click", e => {
@@ -11723,8 +11742,16 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.308";
-const APP_NEWS = [["2027.01.308", "Burggraben und Smart Money", [
+const APP_VER = "2027.01.309";
+const APP_NEWS = [["2027.01.309", "Verlust-Aktien ohne Rechenfehler", [
+  ["Mehr Minus ist schlechter", "Bei negativen Werten (z. B. Cashflow −12,4 Mrd. gegen Ø −0,7 Mrd.) zeigt der Vergleich jetzt korrekt „darunter“ in Rot – vorher stand fälschlich „darüber“ in Grün."],
+  ["Wachstum in Worten", "Dreht der Gewinn ins Minus oder zurück, steht „in den Verlust“, „Gewinnwende“ oder „Verlust kleiner/größer“ statt unsinniger Prozentzahlen wie −6.713 %."],
+  ["Kurs/Umsatz für Verlustbringer", "Ohne positiven erwarteten Gewinn vergleicht Kairo Kurs/Umsatz und EV/EBITDA mit der Branche – beide stehen dann auch in der Tabelle. PEG ist ohne erwarteten Gewinn „nicht prüfbar“."],
+  ["Nur passende Kriterien", "Die KBV-Regel für Banken erscheint nur noch bei Banken und Versicherungen."],
+  ["Kein Prozent-Unsinn mehr", "Werte jenseits von ±999 % (winzige Basis) erscheinen in Worten; Dividenden über 25 % sind als unplausibel markiert. Geprüft mit einem automatischen Lauf über alle Steckbriefe."],
+  ["Absolut teuer bleibt teuer", "Liegt das Forward-KGV über 40 und beim 2,5-Fachen des Branchen-Medians (z. B. Palantir 86 gegen 26), ist der Score höchstens 64 – auch wenn die Aktie früher noch teurer war."],
+  ["Klarere Texte", "Fazit ohne doppelte Jahreszahl, Nettoschulden mit Hinweis, wenn das EBITDA nur durch Abschreibungen positiv ist."]]],
+ ["2027.01.308", "Burggraben und Smart Money", [
   ["Burggraben-Kriterium", "Neu in der Qualität: Kapitalrendite (ROIC) in mindestens 4 von 5 Jahren über 15 % – trennt dauerhaft starke Firmen von einem guten Jahr."],
   ["Smart Money im Steckbrief", "Hinweis bei Insider-Käufen der letzten 90 Tage und bei einer Leerverkaufsquote ab 10 % – zur Einordnung, zählt nicht zum Score."]]],
  ["2027.01.307", "Net Cash per Mehrheit aus drei Quellen", [

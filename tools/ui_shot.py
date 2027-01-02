@@ -109,10 +109,57 @@ async def tour(url: str) -> list[str]:
     return errs
 
 
+AUDIT_BAD = r"NaN|undefined|Infinity|null|\d{1,3}\.\d{3}(,\d+)? ?%|\d{4,}(,\d+)? ?%|\b20\d\de 20\d\de|über 999 % darüber"
+
+
+async def audit(url: str) -> list[str]:
+    """Steckbrief-Prüflauf: für viele Aktien den Steckbrief öffnen und nach unsinnigen Werten suchen."""
+    import json, re
+    from playwright.async_api import async_playwright
+    vc = json.loads((SITE / "data" / "vc.json").read_text())
+    by = vc.get("by", {})
+    big = sorted(by, key=lambda k: -(by[k].get("mc") or 0))[:250]
+    odd = [k for k, o in by.items() if (o.get("eps0") or 0) <= 0 or (o.get("fcf") or 0) < 0 or (o.get("om") or 0) < 0][:350]
+    L = list(by) if "--all" in sys.argv else list(dict.fromkeys(big + odd))
+    bad = re.compile(AUDIT_BAD)
+    errs: list[str] = []
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        ctx = await b.new_context(viewport={"width": 1180, "height": 820})
+        await ctx.add_init_script(f"try{{localStorage.setItem('kairo-gate','{GATE}')}}catch(e){{}}")
+        await ctx.add_init_script("try{const k='reversal-finder-v1';const p=JSON.parse(localStorage.getItem(k)||'{}');p.tourDone=1;p.newsSeen='9999';localStorage.setItem(k,JSON.stringify(p))}catch(e){}")
+        pg = await ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(f"JS-Fehler {e}"))
+        await pg.goto(f"{url}?nosplash=1&sec=scanner")
+        await pg.wait_for_timeout(5000)
+        hits = 0
+        for i, t in enumerate(L):
+            try:
+                txt = await pg.evaluate(f"(async () => {{ sheetOpen({json.dumps(t)}); await new Promise(r => setTimeout(r, 250)); const el = document.querySelector('#ss-f') ? document.querySelector('#ss-f').closest('main') || document.body : document.body; return [...document.querySelectorAll('.sv, .ss-ks, .sv-fz, .vc-warn')].map(x => x.innerText).join('\\n'); }})()")
+            except Exception as e:
+                errs.append(f"{t}: {e}"); continue
+            found = sorted({m.group(0) for line in txt.split("\n") for m in [bad.search(line)] if m})
+            if found:
+                hits += 1
+                lines = [line.strip()[:160] for line in txt.split("\n") if bad.search(line)][:4]
+                print("AUFFÄLLIG", t, "|", " || ".join(lines), flush=True)
+        print(f"Prüflauf: {len(L)} Steckbriefe, {hits} auffällig", flush=True)
+        await b.close()
+    return errs
+
+
 def extra() -> None:
     import urllib.request
     sys.path.insert(0, str(ROOT))
     from backend import splitdetail
+    if "--audit" in sys.argv:                       # Prüflauf: alle Detaildateien (Jahrestabellen, Verläufe)
+        for i in range(splitdetail.DET_N):
+            f = SITE / "data" / "co" / f"{i:03d}.json"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                f.write_bytes(urllib.request.urlopen(LIVE + f"co/{i:03d}.json", timeout=60).read())
+            except Exception as exc:
+                print("Laden", f.name, exc)
     for rel in ("vc.json",):
         try:
             (SITE / "data" / rel).write_bytes(urllib.request.urlopen(LIVE + rel, timeout=60).read())
@@ -134,7 +181,7 @@ def main() -> int:
     http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 8768), h)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    errs = asyncio.run((tour if "--tour" in sys.argv else shots)("http://127.0.0.1:8768/index.html"))
+    errs = asyncio.run((audit if "--audit" in sys.argv else tour if "--tour" in sys.argv else shots)("http://127.0.0.1:8768/index.html"))
     srv.shutdown()
     for e in errs:
         print("FEHLER", e)
