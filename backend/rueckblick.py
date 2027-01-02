@@ -108,7 +108,7 @@ def stock_at(us: dict, D: date, pxs: dict, splits: list, meta: dict) -> dict | N
     return r
 
 
-def fwd12(pxs: dict, D: date):
+def fwd12(pxs: dict, D: date, years: int = 1):
     """Rendite der folgenden 12 Monate inkl. Dividenden (Monatsschluss zu Monatsschluss)."""
     def at(y, m, k=1):
         y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
@@ -117,8 +117,8 @@ def fwd12(pxs: dict, D: date):
     def ok(y, m):       # Kursfehler bei Yahoo (ein einzelner Monat weit weg von beiden Nachbarn) → Stichtag nicht werten
         v, n = at(y, m), [x for x in (at(y, m - 1), at(y, m + 1)) if x]
         return v and (not n or min(abs(v / x - 1) for x in n) < .35)
-    a, b = at(D.year, D.month), at(D.year + 1, D.month)
-    if not (a and b and ok(D.year, D.month) and ok(D.year + 1, D.month)):
+    a, b = at(D.year, D.month), at(D.year + years, D.month)
+    if not (a and b and ok(D.year, D.month) and ok(D.year + years, D.month)):
         return None
     return round(b / a - 1, 4)
 
@@ -184,7 +184,7 @@ def main(argv=None) -> int:
                 print(t, D, repr(e), flush=True)
                 continue
             if o:
-                o["r12"] = fwd12(P[t], D)
+                o["r12"], o["r36"] = fwd12(P[t], D), fwd12(P[t], D, 3)
                 out.append({"t": t, "d": D.isoformat(), "o": o})
         time.sleep(0.9)                              # SEC: höchstens 10 Abrufe je Sekunde über alle 8 Teile
         if i % 25 == 0:

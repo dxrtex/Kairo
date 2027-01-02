@@ -40,18 +40,21 @@ for (const [d, L] of Object.entries(byD).sort()) {
     const kinds = [prov ? ["prov", 74] : null, A.b.y / A.b.n < .5 ? ["cheap", slide(54)] : null, S.peak ? ["cyc54", slide(54)] : null].filter(Boolean);
     const capK = kinds.length ? kinds.reduce((a, b) => b[1] < a[1] ? b : a) : null;
     const t = capK && raw > capK[1] ? capK[1] : raw;
-    res.push({ d, tk: x.t, s: t, raw, q: A.q.y / A.q.n, b: A.b.y / A.b.n, R: S.R.filter(r => r.ok != null && r.a !== "f").map(r => [r.l, r.ok]), r: win(o.r12), cap: capK && raw > capK[1] ? capK[0] : "", sec: o.sec });
+    res.push({ d, tk: x.t, s: t, raw, q: A.q.y / A.q.n, b: A.b.y / A.b.n, R: S.R.filter(r => r.ok != null && r.a !== "f").map(r => [r.l, r.ok]), r: win(o.r12), cap: capK && raw > capK[1] ? capK[0] : "", sec: o.sec, mc: o.mc, r36: o.r36 == null ? null : Math.max(-1, Math.min(6, o.r36)) });
   }
 }
 
 // Auswertung: Rendite über dem Durchschnitt aller bewerteten Aktien desselben Stichtags („Mehrrendite“)
+function report(res, title, neutral) {
 const dates = [...new Set(res.map(x => x.d))].sort();
 const avgD = {}; dates.forEach(d => avgD[d] = mean(res.filter(x => x.d === d).map(x => x.r)));
-res.forEach(x => x.ex = x.r - avgD[x.d]);
+const avgS = {}; if (neutral) { const g = {}; res.forEach(x => { const k = x.d + '|' + x.sec; (g[k] = g[k] || []).push(x.r); }); for (const k in g) avgS[k] = mean(g[k]); }
+res.forEach(x => x.ex = x.r - (neutral && x.sec ? avgS[x.d + '|' + x.sec] : avgD[x.d]));
 const big = res.filter(x => x.r >= 2.5).map(x => x.tk + " " + x.d + " " + (x.r * 100).toFixed(0) + " %");
-const pct = v => v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1).replace(".", ",") + " %";
 const out = [];
-out.push(`# Rückblick Kairo-Score (Qualität + Bewertung)`, ``, `${res.length} Aktien-Stichtage · ${dates.length} Stichtage (${dates[0]} bis ${dates[dates.length - 1]}) · Ø ${Math.round(res.length / dates.length)} Aktien je Stichtag`, ``);
+const pct = v => v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1).replace(".", ",") + " %";
+
+out.push(`# ${title}`, ``, `${res.length} Aktien-Stichtage · ${dates.length} Stichtage (${dates[0]} bis ${dates[dates.length - 1]}) · Ø ${Math.round(res.length / dates.length)} Aktien je Stichtag`, ``);
 const bands = [["Überzeugt · ab 75", x => x.s >= 75], ["65–74", x => x.s >= 65 && x.s < 75], ["55–64", x => x.s >= 55 && x.s < 65], ["40–54", x => x.s >= 40 && x.s < 55], ["unter 40", x => x.s < 40]];
 const table = (title, B, L) => {
   out.push(`## ${title}`, ``, `| Gruppe | Anteil | Ø Rendite 12 M. | Ø Mehrrendite | Median Mehrrendite | Trefferquote (schlägt Ø) | Stichtage mit Mehrrendite |`, `|---|---|---|---|---|---|---|`);
@@ -90,4 +93,11 @@ table("Deckel", capT, res);
 for (const d of dates.slice(-2)) { const top = res.filter(x => x.d === d).sort((a, b) => b.s - a.s).slice(0, 15);
   out.push(`Beste 15 am ${d}: ` + top.map(x => `${x.tk} ${x.s} (${pct(x.r)})`).join(", "), ``); }
 out.push(`Ø Rendite aller bewerteten Aktien je Stichtag: ` + dates.map(d => d.slice(0, 7) + " " + pct(avgD[d])).join(" · "), ``, `Sehr große Gewinne (ab +250 %, Stichprobe zur Kontrolle): ${big.length} – ` + big.slice(0, 40).join(", "), ``);
-console.log(out.join("\n"));
+return out.join("\n");
+}
+const all = res.map(x => ({ ...x }));
+console.log([report(all.map(x => ({ ...x })), 'Rückblick Kairo-Score (Qualität + Bewertung) – alle ab 0,5 Mrd.', false),
+  report(all.filter(x => x.mc >= 1e10).map(x => ({ ...x })), 'Nur damals schon große Firmen (ab 10 Mrd. USD Börsenwert am Stichtag)', false),
+  report(all.map(x => ({ ...x })), 'Branchenneutral (Mehrrendite gegenüber dem eigenen Sektor)', true),
+  report(all.filter(x => x.mc >= 1e10).map(x => ({ ...x })), 'Große Firmen, branchenneutral', true),
+  report(all.filter(x => x.mc >= 1e10 && x.r36 != null).map(x => ({ ...x, r: x.r36 })), 'Große Firmen, Rendite über 3 Jahre (statt 12 Monate)', false)].join('\n\n---\n\n'));
