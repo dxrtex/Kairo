@@ -5919,9 +5919,13 @@ function vcScore(o, f) {
   // Absolut sehr teuer (Feedback 2.1.2027, Palantir: Forward-KGV 86 bei Branche 26 – nur gegenüber der eigenen, noch teureren
   // Vergangenheit „günstig“): Forward-KGV über 40 und über dem 2,5-Fachen des Branchen-Medians → höchstens 64 („Gemischt“)
   const fX = o.fpe_ntm || o.fpe, fM = vcMedK(o, "fpe"), rich = !o.fin && fX > 40 && fM > 0 && fX > 2.5 * fM;
-  const lims = [cheapLo ? 54 : null, peak ? (grows ? 79 : 54) : null, rich ? 64 : null].filter(x => x != null);
-  const lim = lims.length ? Math.min(...lims) : null, cap = raw != null && lim != null && raw > lim;
-  const res = { sus, gap: gap && adjOk, reit, cap, lim, peak, rich, fX, fM, raw, R, A, prov, t: cap ? lim : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
+  // Gleitender Deckel (Feedback 2.1.2027: „Stau“ – neun Aktien exakt auf 79): Obergrenze = Grenzwert − (100 − Rohwert) / 5, also
+  // Rohwert 100 → 79, 88 → 77. Die Rangfolge innerhalb der Gedeckelten bleibt sichtbar, die Obergrenze selbst wird nie überschritten.
+  const slide = top => raw == null ? top : Math.round(top - (100 - raw) / 5);
+  const kinds = [cheapLo ? ["cheap", slide(54)] : null, peak ? [grows ? "cyc79" : "cyc54", slide(grows ? 79 : 54)] : null, rich ? ["rich", slide(64)] : null].filter(Boolean);
+  const capK = kinds.length ? kinds.reduce((a, b) => b[1] < a[1] ? b : a) : null;
+  const lim = capK ? capK[1] : null, cap = raw != null && lim != null && raw > lim;
+  const res = { sus, gap: gap && adjOk, reit, cap, lim, capK: capK && capK[0], peak, rich, fX, fM, raw, R, A, prov, t: cap ? lim : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
   VC_SCW.set(o, res); return res;
 }
 // REITs (Immobilien-Trusts): KGV und freier Cashflow sagen dort wenig (Maßstab wäre FFO – nicht kostenlos verfügbar) → kein Score
@@ -6073,10 +6077,10 @@ function sheetHtml(t) {
   if (S.reit) warn.push("REIT (Immobilien-Trust): KGV und freier Cashflow sind hier wenig aussagekräftig, üblich ist Kurs/FFO – dafür gibt es keine kostenlosen Daten. Deshalb kein Score.");
   else if (S.t == null) warn.push("Zu wenige prüfbare Kriterien für einen Score – es fehlen Daten (meist Vorjahre oder Analysten-Schätzungen).");
   if (S.prov) warn.push(`Vorläufiger Score: nicht in jedem Bereich genug prüfbare Kriterien (${["f", "q", "b"].map(a => `${VC_AREA[a]} ${S.A[a].n}`).join(", ")}) – meist fehlt die 5-Jahres-Historie. Er kann sich mit neuen Berichten noch deutlich ändern.`);
-  if (S.cap && S.peak && S.lim === 79) warn.push(`Zykliker-Risiko beachten – Score auf 79 begrenzt (sonst ${S.raw}): Die operative Marge liegt ${omPP(o)}. Weil die Analysten weiter ${sgnPct(o.eps_g1, 0)} Gewinnwachstum erwarten und die Schätzungen nicht sinken, gilt das noch nicht als Gewinn-Hochpunkt – aber ein Rückgang der Marge würde das KGV schnell verteuern.`);
-  else if (S.cap && S.peak && A_B(S) >= .5) warn.push(`Score auf 54 begrenzt (sonst ${S.raw}): Die operative Marge liegt ${omPP(o)} und der Gewinn wächst kaum noch${o.eps_rev90 < 0 ? " bzw. die Schätzungen sinken" : ""} – typisch für den Gewinn-Hochpunkt. Ein niedriges KGV ist dann kein echter Rabatt.`);
-  else if (S.cap && S.rich && S.lim === 64) warn.push(`Score auf 64 begrenzt (sonst ${S.raw}): Das Forward-KGV von ${fmt(S.fX, 1)} ist ${fmt(S.fX / S.fM, 1)}-mal so hoch wie der Branchen-Median (${fmt(S.fM, 1)}). Günstiger als die eigene Vergangenheit heißt hier nicht günstig – die Erwartungen sind schon hoch eingepreist.`);
-  else if (S.cap) warn.push(`Score auf 54 begrenzt: Nur ${B.y} von ${B.n} Bewertungskriterien erfüllt – ohne Bewertung wären es ${S.raw}. Eine teure Aktie gilt nie als „überzeugend“.`);
+  if (S.cap && S.capK === "cyc79") warn.push(`Zykliker-Risiko beachten – Score auf ${S.lim} begrenzt (sonst ${S.raw}): Die operative Marge liegt ${omPP(o)}. Weil die Analysten weiter ${sgnPct(o.eps_g1, 0)} Gewinnwachstum erwarten und die Schätzungen nicht sinken, gilt das noch nicht als Gewinn-Hochpunkt – aber ein Rückgang der Marge würde das KGV schnell verteuern.`);
+  else if (S.cap && S.capK === "cyc54") warn.push(`Score auf ${S.lim} begrenzt (sonst ${S.raw}): Die operative Marge liegt ${omPP(o)} und der Gewinn wächst kaum noch${o.eps_rev90 < 0 ? " bzw. die Schätzungen sinken" : ""} – typisch für den Gewinn-Hochpunkt. Ein niedriges KGV ist dann kein echter Rabatt.`);
+  else if (S.cap && S.capK === "rich") warn.push(`Score auf ${S.lim} begrenzt (sonst ${S.raw}): Das Forward-KGV von ${fmt(S.fX, 1)} ist ${fmt(S.fX / S.fM, 1)}-mal so hoch wie der Branchen-Median (${fmt(S.fM, 1)}). Günstiger als die eigene Vergangenheit heißt hier nicht günstig – die Erwartungen sind schon hoch eingepreist.`);
+  else if (S.cap) warn.push(`Score auf ${S.lim} begrenzt: Nur ${B.y} von ${B.n} Bewertungskriterien erfüllt – ohne Bewertung wären es ${S.raw}. Eine teure Aktie gilt nie als „überzeugend“.`);
   if (S.cap && S.peak) { /* Zykliker-Hinweis steht schon oben */ }
   else if (vcCyc(o, DV) && o.om != null && o.om5 > 0 && o.om / o.om5 - 1 >= .25) warn.push(`Zykliker am möglichen Gewinn-Hoch: Die operative Marge liegt ${omPP(o)}. Bei schwankenden Gewinnen ist das KGV oft genau am Hochpunkt am niedrigsten – danach sinken die Gewinne.`);
   else if (vcCyc(o, DV)) warn.push("Zyklische Firma: Gewinne schwanken mit der Konjunktur – ein niedriges KGV allein ist hier kein verlässliches Zeichen für „günstig“.");
@@ -6097,9 +6101,9 @@ function sheetHtml(t) {
   const facts = [S.cap && S.peak && o.om5 > 0 ? `Marge ${pct(o.om, 1)} statt ${svN(o.om5_n)} ${pct(o.om5, 1)}` : "", fpe && o.fpe5 ? `Forward-KGV ${pct(Math.abs(fpe / o.fpe5 - 1), 0)} ${fpe < o.fpe5 ? "unter" : "über"} dem 5-Jahres-Schnitt` : "",
     ...fyGrowth(DV, o, nfyL),
     !o.fin && o.fcf_m != null ? `freier Cashflow ${pct(o.fcf_m, 0)} vom Umsatz` : o.fin && o.roe != null ? `Eigenkapitalrendite ${pct(o.roe, 0)}` : ""].filter(Boolean);
-  if (S.cap && S.peak && S.lim === 79 && br >= .5) head = "Günstig mit Zykliker-Risiko";
-  else if (S.cap && S.peak && br >= .5) head = "Vorsicht trotz günstigem KGV";
-  else if (S.cap && S.rich && S.lim === 64) head = "Stark, aber absolut teuer";
+  if (S.cap && S.capK === "cyc79" && br >= .5) head = "Günstig mit Zykliker-Risiko";
+  else if (S.cap && S.capK === "cyc54" && br >= .5) head = "Vorsicht trotz günstigem KGV";
+  else if (S.cap && S.capK === "rich") head = "Stark, aber absolut teuer";
   else if (S.cap && br >= .5) head = "Zu wenig Bewertungsvorteil";
   const fazit = head && S.t != null ? `<div class="sv-fz"><b>${esc(head)}:</b> ${esc(facts.join(", "))}.</div>` : "";
   const calc = S.t != null ? `<div class="sv-calc">${["f", "q", "b"].map(a => `${VC_AREA[a]} ${S.A[a].y}/${S.A[a].n}`).join(" · ")} → (${["f", "q", "b"].map(a => pct(S.A[a].y / S.A[a].n, 0)).join(" + ")}) / 3 = ${S.raw}${S.cap ? ` → begrenzt auf ${S.lim}` : ""}</div>` : "";
@@ -6109,7 +6113,7 @@ function sheetHtml(t) {
     ${warn.length ? `<div class="vc-warn">${warn.map(x => `<div><i class="vdot y"></i>${esc(x)}</div>`).join("")}</div>` : ""}
     <details class="vc-how"><summary>Alle Kriterien</summary>${["f", "q", "b"].map(a => `<div class="sv-sub">${VC_AREA[a]}</div>${sheetCrit(S, a)}`).join("")}</details>
     <details class="vc-how"><summary>So rechnet Kairo</summary><ul>
-      <li><b>Score:</b> Anteil der erfüllten festen Kriterien; Forecast, Qualität und Bewertung zählen je ein Drittel. Fehlt eine Zahl, ist das Kriterium nicht prüfbar und zählt nicht; einen Score gibt es nur mit mindestens 3 prüfbaren Kriterien im Forecast, 4 in der Qualität und 3 in der Bewertung. Ist weniger als die Hälfte der Bewertungskriterien erfüllt – oder liegt die Marge einer zyklischen Firma mindestens 25 % (jeder Firma mindestens 100 %) über ihrem 5-Jahres-Schnitt –, ist der Score höchstens 54. REITs bekommen keinen Score. Ab 75 „überzeugt“, ab 55 „gemischt“. Bei gleichem Score sortiert der Screener nach dem größten Abschlag zum 5-Jahres-Forward-KGV.</li>
+      <li><b>Score:</b> Anteil der erfüllten festen Kriterien; Forecast, Qualität und Bewertung zählen je ein Drittel. Fehlt eine Zahl, ist das Kriterium nicht prüfbar und zählt nicht; einen Score gibt es nur mit mindestens 3 prüfbaren Kriterien im Forecast, 4 in der Qualität und 3 in der Bewertung. Ist weniger als die Hälfte der Bewertungskriterien erfüllt oder steht eine zyklische Firma am Gewinn-Hoch, liegt die Obergrenze bei 54; wächst der Zykliker weiter zweistellig, bei 79; ist das Forward-KGV über 40 und über dem 2,5-Fachen der Branche, bei 64. Die Grenze gleitet mit dem Rohwert (Grenze − (100 − Rohwert) / 5), damit die Rangfolge erhalten bleibt. REITs bekommen keinen Score. Ab 75 „überzeugt“, ab 55 „gemischt“. Bei gleichem Score sortiert der Screener nach dem größten Abschlag zum 5-Jahres-Forward-KGV.</li>
       <li><b>Bewertung:</b> „verhältnismäßig günstig“, wenn mindestens 3 von 4 Bewertungskriterien erfüllt sind – gemessen an der eigenen Vergangenheit der Aktie, nicht am Markt.</li>
       <li><b>5-Jahres-Schnitt:</b> Mittelwert der letzten 5 Geschäftsjahre (Marge, Cashflow, Net Cash, ROIC, Kurs/FCF, PEG) bzw. der letzten 60 Monate (KGV, Forward-KGV). Liegen nur 3–4 Jahre vor, steht „Ø 3 J.“ / „Ø 4 J.“.</li>
       <li><b>KGV:</b> Kurs / bereinigter Gewinn je Aktie der letzten 4 Quartale. <b>Forward-KGV:</b> Kurs / erwarteter Gewinn der nächsten 12 Monate; der 5-Jahres-Schnitt wird mit dem Analysten-Konsens kurz vor jeder Quartalsmeldung nachgebildet (sonst mit dem tatsächlich erzielten Gewinn), weil historische Jahresschätzungen nicht kostenlos zu haben sind.</li>
@@ -11742,8 +11746,10 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.309";
-const APP_NEWS = [["2027.01.309", "Verlust-Aktien ohne Rechenfehler", [
+const APP_VER = "2027.01.310";
+const APP_NEWS = [["2027.01.310", "Feinere Rangliste", [
+  ["Gleitende Obergrenzen", "Die Deckel für Zykliker (79/54) und absolut teure Aktien (64) gleiten jetzt mit dem Rohwert: Nvidia 78, Micron 77, Samsung 79 – statt neun Aktien exakt auf 79. Die Grenze selbst wird nie überschritten."]]],
+ ["2027.01.309", "Verlust-Aktien ohne Rechenfehler", [
   ["Mehr Minus ist schlechter", "Bei negativen Werten (z. B. Cashflow −12,4 Mrd. gegen Ø −0,7 Mrd.) zeigt der Vergleich jetzt korrekt „darunter“ in Rot – vorher stand fälschlich „darüber“ in Grün."],
   ["Wachstum in Worten", "Dreht der Gewinn ins Minus oder zurück, steht „in den Verlust“, „Gewinnwende“ oder „Verlust kleiner/größer“ statt unsinniger Prozentzahlen wie −6.713 %."],
   ["Kurs/Umsatz für Verlustbringer", "Ohne positiven erwarteten Gewinn vergleicht Kairo Kurs/Umsatz und EV/EBITDA mit der Branche – beide stehen dann auch in der Tabelle. PEG ist ohne erwarteten Gewinn „nicht prüfbar“."],
