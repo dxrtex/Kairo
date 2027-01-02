@@ -6014,10 +6014,11 @@ function sheetHtml(t) {
   if (S.cap && S.peak && S.lim === 79) warn.push(`Zykliker-Risiko beachten – Score auf 79 begrenzt (sonst ${S.raw}): Die operative Marge liegt ${pct(o.om / o.om5 - 1, 0)} über dem 5-Jahres-Schnitt. Weil die Analysten weiter ${sgnPct(o.eps_g1, 0)} Gewinnwachstum erwarten und die Schätzungen nicht sinken, gilt das noch nicht als Gewinn-Hochpunkt – aber ein Rückgang der Marge würde das KGV schnell verteuern.`);
   else if (S.cap && S.peak && A_B(S) >= .5) warn.push(`Score auf 54 begrenzt (sonst ${S.raw}): Die operative Marge liegt ${pct(o.om / o.om5 - 1, 0)} über dem 5-Jahres-Schnitt und der Gewinn wächst kaum noch${o.eps_rev90 < 0 ? " bzw. die Schätzungen sinken" : ""} – typisch für den Gewinn-Hochpunkt. Ein niedriges KGV ist dann kein echter Rabatt.`);
   else if (S.cap) warn.push(`Score auf 54 begrenzt: Nur ${B.y} von ${B.n} Bewertungskriterien erfüllt – ohne Bewertung wären es ${S.raw}. Eine teure Aktie gilt nie als „überzeugend“.`);
-  if (vcCyc(o, DV) && o.om != null && o.om5 > 0 && o.om / o.om5 - 1 >= .25) warn.push(`Zykliker am möglichen Gewinn-Hoch: Die operative Marge liegt ${pct(o.om / o.om5 - 1, 0)} über dem 5-Jahres-Schnitt. Bei schwankenden Gewinnen ist das KGV oft genau am Hochpunkt am niedrigsten – danach sinken die Gewinne.`);
+  if (S.cap && S.peak) { /* Zykliker-Hinweis steht schon oben */ }
+  else if (vcCyc(o, DV) && o.om != null && o.om5 > 0 && o.om / o.om5 - 1 >= .25) warn.push(`Zykliker am möglichen Gewinn-Hoch: Die operative Marge liegt ${pct(o.om / o.om5 - 1, 0)} über dem 5-Jahres-Schnitt. Bei schwankenden Gewinnen ist das KGV oft genau am Hochpunkt am niedrigsten – danach sinken die Gewinne.`);
   else if (vcCyc(o, DV)) warn.push("Zyklische Firma: Gewinne schwanken mit der Konjunktur – ein niedriges KGV allein ist hier kein verlässliches Zeichen für „günstig“.");
   if (o.n_an != null && o.n_an < 3) warn.push("Weniger als 3 Analysten – die Forecast-Werte sind wenig belastbar.");
-  (o.fl || []).forEach(x => { if (VC_FLAG[x] && x !== "wenige_analysten") warn.push(VC_FLAG[x]); });
+  (o.fl || []).forEach(x => { if (VC_FLAG[x] && x !== "wenige_analysten" && !/sec_yahoo/.test(x)) warn.push(VC_FLAG[x]); });   // SEC↔Yahoo: jetzt Gegenprobe mit drei Quellen
   vcXc(o).forEach(x => warn.push("Daten unsicher – " + x));
   // Fazit in einem Satz: was die Aktie ausmacht – aus den erfüllten Bereichen, mit den wichtigsten Zahlen
   const Fr = S.A.f && S.A.f.n ? S.A.f.y / S.A.f.n : null, Qr = S.A.q && S.A.q.n ? S.A.q.y / S.A.q.n : null;
@@ -6027,7 +6028,8 @@ function sheetHtml(t) {
   const facts = [S.cap && S.peak && o.om5 > 0 ? `Marge ${pct(o.om / o.om5 - 1, 0)} über dem 5-Jahres-Schnitt` : "", fpe && o.fpe5 ? `Forward-KGV ${pct(Math.abs(fpe / o.fpe5 - 1), 0)} ${fpe < o.fpe5 ? "unter" : "über"} dem 5-Jahres-Schnitt` : "",
     o.rev_g1 != null ? `${nfyL} ${sgnPct(o.rev_g1, 0)}` : "", o.eps_g1 != null ? `Gewinn je Aktie ${sgnPct(o.eps_g1, 0)}` : "",
     !o.fin && o.fcf_m != null ? `freier Cashflow ${pct(o.fcf_m, 0)} vom Umsatz` : o.fin && o.roe != null ? `Eigenkapitalrendite ${pct(o.roe, 0)}` : ""].filter(Boolean);
-  if (S.cap && S.peak && br >= .5) head = "Vorsicht trotz günstigem KGV";
+  if (S.cap && S.peak && S.lim === 79 && br >= .5) head = "Günstig mit Zykliker-Risiko";
+  else if (S.cap && S.peak && br >= .5) head = "Vorsicht trotz günstigem KGV";
   else if (S.cap && br >= .5) head = "Zu wenig Bewertungsvorteil";
   const fazit = head && S.t != null ? `<div class="sv-fz"><b>${esc(head)}:</b> ${esc(facts.join(", "))}.</div>` : "";
   const calc = S.t != null ? `<div class="sv-calc">${["f", "q", "b"].map(a => `${VC_AREA[a]} ${S.A[a].y}/${S.A[a].n}`).join(" · ")} → (${["f", "q", "b"].map(a => pct(S.A[a].y / S.A[a].n, 0)).join(" + ")}) ÷ 3 = ${S.raw}${S.cap ? ` → begrenzt auf ${S.lim}` : ""}</div>` : "";
@@ -11653,8 +11655,13 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.302";
-const APP_NEWS = [["2027.01.302", "Score für fast alle, klare Tabellen, echter Chart", [
+const APP_VER = "2027.01.303";
+const APP_NEWS = [["2027.01.303", "Zykliker fairer bewertet, klarere Texte", [
+  ["Zykliker mit weiterem Wachstum", "Liegt die Marge weit über dem Schnitt, der Gewinn wächst laut Analysten aber weiter zweistellig (z. B. Nvidia), ist der Score höchstens 79 mit Warnhinweis – statt hart 54. Hart begrenzt wird nur, wenn das Wachstum ausläuft oder die Schätzungen sinken."],
+  ["Fazit passt zum Score", "Wird der Score begrenzt, klingt das Fazit nicht mehr wie eine Kaufempfehlung („Vorsicht trotz günstigem KGV“)."],
+  ["Klare Jahresangaben", "Das Fazit nennt das Geschäftsjahr der Umsatzprognose; unter der Jahrestabelle steht, wie das KGV je Jahr gerechnet ist."],
+  ["Kopfzeile", "Der Screener zeigt oben den Stand der Bewertungen statt alter Strategie-Zahlen."]]],
+ ["2027.01.302", "Score für fast alle, klare Tabellen, echter Chart", [
   ["Echter Chart im Steckbrief", "Kerzen-Chart wie im Chart-Bereich (3M bis Max, EMA 20/50) mit Vollbild-Knopf; Aktien außerhalb des Scans zeigen den TradingView-Chart."],
   ["Watchlist mit Score", "Score, Börsenwert, Forward-KGV, Abstand zum 5-Jahres-Schnitt, Kurs/FCF, Wachstum und Marge auf einen Blick – jede Spalte sortierbar, Schnellfilter nach Score-Stufe, Größe und Sektor."],
   ["Screener aufgeräumt", "Eine Tabelle mit denselben Kernspalten, nach Score sortiert, Schnellfilter Score und Größe. Alle weiteren Filter unter „+ Filter“."],
@@ -16751,7 +16758,7 @@ function coVHtml(t) {
   const g4 = o.fin ? "" : grp("Ist die Bilanz solide?", [
     row(o.netcash != null && o.netcash < 0 ? "Nettoschulden" : "Net Cash", o.netcash == null ? "–" : big(Math.abs(o.netcash)), o.netcash == null ? "" : o.netcash >= 0 ? "mehr Barmittel als Finanzschulden" : o.netdebt_ebitda != null ? `${fmt(o.netdebt_ebitda, 1)} × EBITDA` : "", o.netcash == null ? "" : o.netcash >= 0 ? "up" : o.netdebt_ebitda > 3 ? "down" : "")]);
   const g5 = grp("Wird mein Anteil verwässert?", [row("Aktienanzahl in 3 Jahren", sp(o.sh3), o.sh3 == null ? "" : o.sh3 <= -.01 ? "Rückkäufe – dein Anteil wächst" : o.sh3 >= .06 ? "deutlich mehr Aktien – dein Anteil schrumpft" : o.sh3 >= .02 ? "leichte Verwässerung" : "stabil", tone(-(o.sh3 ?? 0) || null, 1))]);
-  const gen = (getJson("vc.json") || {}).generated, fl = (o.fl || []).map(k => VC_FLAG[k]).filter(Boolean).concat(vcXc(o).map(x => "Daten unsicher – " + x)), yf = (o.yf || []).map(k => VC_FILL[k]).filter(Boolean);
+  const gen = (getJson("vc.json") || {}).generated, fl = (o.fl || []).filter(k => !/sec_yahoo/.test(k)).map(k => VC_FLAG[k]).filter(Boolean).concat(vcXc(o).map(x => "Daten unsicher – " + x)), yf = (o.yf || []).map(k => VC_FILL[k]).filter(Boolean);
   const src = o.src === "SEC" ? `Pflichtberichte der SEC (10-K/10-Q), letzte 12 Monate bis ${dateDE(o.ttm_end)}` : o.src === "Yahoo" ? `Geschäftsberichte über Yahoo Finance, letzte 12 Monate bis ${dateDE(o.ttm_end)}` : "keine Berichtszahlen";
   return `<div class="vc">${o.fin ? `<div class="co-note">Bank/Versicherung: freier Cashflow, Marge und Net Cash sind hier nicht aussagekräftig – stattdessen Kurs/Buchwert und Eigenkapitalrendite.</div>` : ""}
     <div class="vc-k">${g1}${g2}${g3}${g4}${g5}</div>
