@@ -400,3 +400,14 @@ def test_fix_fx_laesst_sap_in_dollar():
     yh = {"px": 205.24, "fx": 1.056, "est": {"eps0": 7.972, "eps1": 9.43}, "q": [["2026-01-28", 1.93], ["2026-04-22", 2.01], ["2026-07-22", 1.81], ["2026-10-21", 2.12]]}
     V.fix_fx(yh, 21.662, 25.559)
     assert "est_fx" not in yh and "q_fx" not in yh and yh["est"]["eps1"] == 9.43
+
+
+def test_fix_fx_quartale_ueber_vorjahresgewinn():
+    """Constellation Software 2.1.2027: Kurs in CAD, Schätzungen und Quartale in USD; Yahoos KGV (GAAP) passt nicht zu den
+    bereinigten Quartalen – die Quartale müssen trotzdem mit umgerechnet werden."""
+    import datetime as dt
+    lfy = dt.datetime(2025, 12, 31).timestamp()
+    q = [["2025-04-30", 19.0], ["2025-07-30", 20.5], ["2025-10-30", 21.5], ["2026-02-27", 22.8], ["2026-04-30", 24.0]]
+    yh = {"px": 2764.0, "fx": 1.39, "est": {"eps0": 121.7, "eps1": 142.5, "eps_prev": 83.8, "lfy": lfy}, "q": q}
+    V.fix_fx(yh, 2764.0 / 142.5 / 1.39, 42.85)
+    assert yh.get("est_fx") == 1.39 and yh.get("q_fx") == 1.39

@@ -569,7 +569,8 @@ def derive(sec: dict | None, yh: dict) -> dict:
     fpe = yh.get("fpe")
     out["fpe"] = round(fpe, 2) if fpe and 0 < fpe < 500 else None
     # eigenes Forward-KGV auf die nächsten 12 Monate (gleiche Basis wie die Nachbildung des 5-/10-Jahres-Schnitts)
-    e4 = ntm_eps(est, yh.get("q") or []) if q_complete(yh.get("q"), out.get("ttm_end")) else None
+    mixed = yh.get("est_fx") and not yh.get("q_fx")       # Schätzungen umgerechnet, Quartale nicht: nicht mischen
+    e4 = ntm_eps(est, yh.get("q") or []) if q_complete(yh.get("q"), out.get("ttm_end")) and not mixed else None
     if e4 is not None:
         est["eps_next4"] = e4
     px, e4n = yh.get("px"), est.get("eps_next4")
@@ -848,7 +849,16 @@ def fix_fx(yh: dict, fpe_y: float | None, tpe: float | None) -> None:
     # gemeldete Quartale kommen aus derselben Quelle: mit umrechnen, wenn auch Yahoos KGV grob in diese Richtung weist
     t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
     sq = px / tpe / t4 if tpe and tpe > 0 and t4 and t4 > 0 else None
-    if sq and abs(sq / fx - 1) < .20 and abs(sq - 1) > .03:
+    # zweite Probe (2.1.2027, Constellation Software): Yahoos KGV ist GAAP, die Quartale bereinigt – dann passt die erste Probe
+    # nicht. Stimmen die Quartale des letzten Geschäftsjahres mit Yahoos Vorjahresgewinn in Berichtswährung überein, sind auch
+    # sie in Berichtswährung und werden mit umgerechnet (sonst mischt das Forward-KGV Dollar und Kanadische Dollar).
+    same = False
+    ep, lfy = E.get("eps_prev"), E.get("lfy")
+    if ep and ep > 0 and lfy:
+        L = date.fromtimestamp(lfy)
+        xs = [a for d, a in q if -272 < (_d(d) - L).days <= 100]
+        same = len(xs) == 4 and sum(xs) > 0 and abs(sum(xs) / (ep / fx) - 1) < .15
+    if (sq and abs(sq / fx - 1) < .20 and abs(sq - 1) > .03) or same:
         yh["q"] = [[d, a * fx] for d, a in q]
         yh["qe"] = [[d, a * fx] for d, a in yh.get("qe") or []]
         yh["q_fx"] = fx
