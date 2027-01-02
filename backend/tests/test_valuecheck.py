@@ -334,3 +334,15 @@ def test_roic_ohne_nettokapital_kein_unsinn():
     from backend import valuecheck as V
     r = V.roic(oi=2.0, tax=0.0, pretax=2.0, debt=5.0, eq=1.0, cash=5.7, sti=0.0)
     assert r is not None and r < 1
+
+
+def test_xcheck_netcash_mehrheit_ersetzt():
+    """GM/Ford: Schulden der Finanztochter fehlen in den SEC-Standardfeldern; Yahoo-Kennzahl und Yahoo-Bilanz stimmen überein →
+    Yahoo-Wert übernehmen, Kennzahlen neu rechnen, kennzeichnen (nicht verwerfen)."""
+    xc = {"netcash": [26e9, -100e9, -101e9, "falsch"]}
+    o = {"netcash": 26e9, "nc_mc": .26, "ev_ebitda": 7.4, "ebitda": 25e9, "nc_vs5": .1, "roic": .2, "netdebt_ebitda": None}
+    V.apply_xcheck(o, xc)
+    assert o["netcash"] == -100e9 and abs(o["nc_mc"] + 1.0) < 1e-3
+    assert o["xc"]["netcash"][3] == "ersetzt" and o["netdebt_ebitda"] == 4.0
+    assert o["ev_ebitda"] > 7.4 and o["nc_vs5"] is None and o["roic"] is None     # Historie und ROIC bleiben ausgeblendet
+    assert "netcash" not in o["xc_drop"]

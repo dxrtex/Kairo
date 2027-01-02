@@ -6066,6 +6066,7 @@ function sheetHtml(t) {
   if (o.n_an != null && o.n_an < 3) warn.push("Weniger als 3 Analysten – die Forecast-Werte sind wenig belastbar.");
   (o.fl || []).forEach(x => { if (VC_FLAG[x] && x !== "wenige_analysten" && !/sec_yahoo/.test(x)) warn.push(VC_FLAG[x]); });   // SEC↔Yahoo: jetzt Gegenprobe mit drei Quellen
   vcXc(o).forEach(x => warn.push("Daten unsicher – " + x));
+  Object.entries(o.xc || {}).filter(([, [, , , v]]) => v === "ersetzt").forEach(([k, [a, b, c]]) => warn.push(`${VC_XC[k] || k} aus Yahoo übernommen: Die SEC-Standardfelder zeigen ${svAmt(a)} (Schulden unter firmeneigenen Angaben, z. B. einer Finanztochter, fehlen dort), Yahoo-Kennzahlen (${svAmt(b)}) und Yahoo-Bilanz (${svAmt(c)}) stimmen überein – die Mehrheit zählt.`));
   // Fazit in einem Satz: was die Aktie ausmacht – aus den erfüllten Bereichen, mit den wichtigsten Zahlen
   const Fr = S.A.f && S.A.f.n ? S.A.f.y / S.A.f.n : null, Qr = S.A.q && S.A.q.n ? S.A.q.y / S.A.q.n : null;
   const strong = o.rev_g1 >= .10 && o.eps_g1 >= .10 && !(o.fcf <= 0), dent = o.eps_g1 != null && o.eps_g1 < 0;
@@ -16820,7 +16821,7 @@ const VC_FILL = { oi: "operatives Ergebnis", da: "Abschreibungen", sbc: "Aktienv
 // Gegenprobe mit drei Quellen (SEC-Bericht, Yahoo-Kennzahlen, Yahoo-Quartalsberichte): widerspricht unsere Rohzahl,
 // zählen die davon abhängigen Kriterien nicht (Werte entfernt) – hier steht, welche Zahl und warum
 const VC_XC = { rev: "Umsatz (12 Monate)", ni: "Nettogewinn (12 Monate)", ocf: "Operativer Cashflow (12 Monate)", ebitda: "EBITDA (12 Monate)", netcash: "Net Cash" };
-const vcXc = o => Object.entries(o.xc || {}).map(([k, [a, b, c, v]]) => b == null && c == null ? `${VC_XC[k] || k}: Abschreibungen unplausibel klein im Verhältnis zu den Investitionen – EBITDA und EV/EBITDA zählen nicht.` : `${VC_XC[k] || k}: SEC-Bericht ${svAmt(a)}, Yahoo ${svAmt(b)}, Yahoo-Quartalsberichte ${svAmt(c)} – ${v === "falsch"
+const vcXc = o => Object.entries(o.xc || {}).filter(([, [, , , v]]) => v !== "ersetzt").map(([k, [a, b, c, v]]) => b == null && c == null ? `${VC_XC[k] || k}: Abschreibungen unplausibel klein im Verhältnis zu den Investitionen – EBITDA und EV/EBITDA zählen nicht.` : `${VC_XC[k] || k}: SEC-Bericht ${svAmt(a)}, Yahoo ${svAmt(b)}, Yahoo-Quartalsberichte ${svAmt(c)} – ${v === "falsch"
   ? "die beiden anderen Quellen stimmen überein, die SEC-Auswertung nicht" : "die Quellen widersprechen sich"}. Davon abhängige Kriterien zählen nicht.`);
 function vcSpark(L, isPct) { const P = (L || []).map((v, i) => [i, v]).filter(x => x[1] != null && isFinite(x[1])).slice(-6); if (P.length < 3) return "";
   const v = P.map(x => x[1]), lo = Math.min(...v), hi = Math.max(...v), n = P.length, up = v[n - 1] >= v[0];

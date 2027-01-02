@@ -13,27 +13,16 @@ jobs:
       - run: pip install -r requirements.txt
       - run: |
           python - <<'PY'
-          import re, time, requests
-          from backend.earnfast import ciks, _sec_ua
+          from backend.earnfast import ciks
           from backend import valuecheck as V
           cm = ciks()
-          R = re.compile(r"Debt|Notes|Borrow|Loan|Commercial|Lease|Deposit")
-          X = re.compile(r"Payments|Proceeds|Repayments|Interest|Expense|Amortization|Increase|Gain|Loss|Fair|Cost|Flow|Period|Receivable|Maturit|Percentage|Rate|Term|Number|Facility|Capacity|Asset")
-          for tk in ["GM","F","DE","CAT","EQIX","WEC","IBM","PCAR"]:
-              f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[tk]):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
-              cur = V.report_currency(f)
-              S = {k: V.stocks(f, tg, cur) for k, tg in V.STOCK.items()}
-              c, ce = V.latest_stock(S["cash"])
-              print("==", tk, "cashEnd", ce, "cash", round(c/1e9, 2), "debt", round((V._debt(S, ce, recent=True) or 0)/1e9, 2), flush=True)
-              for tag, d in f.items():
-                  if not R.search(tag) or X.search(tag):
-                      continue
-                  rows = [u for u in d.get("units", {}).get(cur, []) if u.get("end") and u.get("form") in V.FORMS and "start" not in u]
-                  if not rows: continue
-                  last = max(rows, key=lambda u: u["end"])
-                  if last["end"] < ce: continue
-                  print("==   ", tag, last["end"], round(last["val"]/1e9, 3), flush=True)
-              time.sleep(0.3)
+          for s in ["GM","F","DE","CAT","PCAR","IBM","WEC","EQIX","MSFT"]:
+              try:
+                  o = V.one(s, cm.get(s))
+                  print("==", s, {k: (round(o[k]/1e9, 2) if k == "netcash" and o.get(k) is not None else o.get(k)) for k in ("netcash","nc_mc","ev_ebitda","netdebt_ebitda","roic")}, "xc", {k: v[3] for k, v in (o.get("xc") or {}).items()}, flush=True)
+              except Exception as e:
+                  print("== ERR", s, repr(e)[:200], flush=True)
+          PY
           PY
           PY
           PY
