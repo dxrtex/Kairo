@@ -16,15 +16,16 @@ jobs:
           import re, time, requests
           from backend.earnfast import ciks
           from backend import valuecheck as V
+          from backend.earnfast import _sec_ua
           cm = ciks()
           R = re.compile(r"Debt|Notes|Borrow|Loan|LineOfCredit|Lease|Convertible|Cash")
           for tk in ["ADBE","ASTS","DKNG","PTC","BJ","CAT","AVA","PAG"]:
-              f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[tk]):010d}.json", headers=V._sec_ua(), timeout=40).json()
+              f = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cm[tk]):010d}.json", headers=_sec_ua(), timeout=40).json()["facts"]["us-gaap"]
               cur = V.report_currency(f)
               S = {k: V.stocks(f, tg, cur) for k, tg in V.STOCK.items()}
               c, ce = V.latest_stock(S["cash"])
               print("==", tk, "cashEnd", ce, "cash", c, "debt", V._debt(S, ce, recent=True), flush=True)
-              for tag, d in f.get("facts", {}).get("us-gaap", {}).items():
+              for tag, d in f.items():
                   if not R.search(tag) or re.search(r"Payments|Proceeds|Repayments|Interest|Expense|Amortization|Increase|Gain|Loss|Fair|Cost|Flow|Period", tag):
                       continue
                   rows = [u for u in d.get("units", {}).get(cur, []) if u.get("end") and u.get("form") in V.FORMS and "start" not in u]
