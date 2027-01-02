@@ -1,0 +1,43 @@
+name: Rückblick Kairo-Score (Forschung)
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/rueckblick]
+    paths: [backend/rueckblick.py, tools/rueckblick.js, .github/workflows/rueckblick.yml]
+permissions:
+  contents: read
+jobs:
+  shard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: git fetch -q origin kairo-vc && git show origin/kairo-vc:vc.json > vc.json
+      - if: matrix.shard == 0
+        run: python -m backend.rueckblick --vc vc.json --tickers AAPL,MSFT,JPM,NVDA,CAT
+        env: { SEC_CONTACT: "${{ secrets.SEC_CONTACT }}" }
+      - run: python -m backend.rueckblick --vc vc.json --shard ${{ matrix.shard }} --shards 8
+        env: { SEC_CONTACT: "${{ secrets.SEC_CONTACT }}" }
+      - uses: actions/upload-artifact@v4
+        with: { name: "rb-${{ matrix.shard }}", path: "rb_part_${{ matrix.shard }}.json", retention-days: 14 }
+  auswerten:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { pattern: "rb-*", merge-multiple: true, path: parts }
+      - run: |
+          node -e 'const fs=require("fs");let a=[];for(const f of fs.readdirSync("parts"))a=a.concat(JSON.parse(fs.readFileSync("parts/"+f)));fs.writeFileSync("rb_all.json",JSON.stringify(a));console.log(a.length)'
+          node tools/rueckblick.js site/index.html rb_all.json | tee rueckblick.md
+          cat rueckblick.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: rueckblick, path: "rueckblick.md\nrb_all.json", retention-days: 30 }
