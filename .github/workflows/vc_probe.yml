@@ -13,14 +13,16 @@ jobs:
       - run: pip install -r requirements.txt
       - run: |
           python - <<'PY'
+          from backend.earnfast import ciks
           from backend import valuecheck as V
-          K = ["src","ttm_end","ttm_ann","cur","fcur","mc","rev_ttm","om","roic","fcf","p_fcf","netcash","nc_mc","ev_ebitda","cconv","pe","pe5","om5","fcf5","fpe","fpe5","flags"]
-          for s in ["0700.HK","NESN.SW","MC.PA","RR.L","CSL.AX","HEIA.AS","HEN3.DE","1810.HK","CBA.AX","OR.PA","AZN.L","NOVN.SW"]:
+          cm = ciks()
+          for s in ["ABBV","PFE","DDOG","SNPS","NVO","TAK","UL","BTI","MSFT","NVDA","LLY","SONY","TM","RR.L","NESN.SW"]:
               try:
-                  o = V.one(s, None)
-                  print("==", s, {k: (round(o[k], 3) if isinstance(o.get(k), float) else o.get(k)) for k in K}, flush=True)
+                  o = V.one(s, cm.get(s))
+                  print("==", s, {k: o.get(k) for k in ("fpe","fpe_ntm","fpe5","fpe_vs5","pe","pe5","roic","eps0","eps_prev")}, flush=True)
               except Exception as e:
                   print("== ERR", s, repr(e)[:200], flush=True)
+          PY
           PY
           PY
           PY

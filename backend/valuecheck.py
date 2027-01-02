@@ -760,7 +760,12 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
     try:
         tpe, q = _num(info.get("trailingPE")), yh.get("q") or []
         t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
-        if tpe and tpe > 0 and yh.get("px") and t4 and t4 > 0:
+        fpe_y = _num(info.get("forwardPE"))
+        # Gegencheck mit Yahoos Forward-KGV (bereinigte Basis wie die Quartale): passt der Vorwärts-Gewinn zu unseren Quartalen,
+        # liegt kein Einheitenfehler vor, sondern nur der Abstand GAAP ↔ bereinigt (2.1.2027: AbbVie-Quartale wurden sonst auf
+        # GAAP geschrumpft → Forward-KGV-Schnitt 31,5 statt ~15, Aktie wirkte 57 % günstiger als üblich)
+        same_unit = bool(fpe_y and fpe_y > 0 and yh.get("px") and t4 and t4 > 0 and .4 <= yh["px"] / fpe_y / t4 <= 2.5)
+        if tpe and tpe > 0 and yh.get("px") and t4 and t4 > 0 and not same_unit:
             s = yh["px"] / tpe / t4
             if not .6 <= s <= 1.6 and 1e-4 < s < 1e4:
                 yh["eps_scale"] = round(s, 6)
