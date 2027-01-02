@@ -5916,8 +5916,12 @@ function vcScore(o, f) {
   // Gewinn-Hoch (2.1.2027, Feedback): hart auf 54 nur, wenn der Gewinn nicht weiter wächst (unter +10 % erwartet) oder die Schätzungen
   // sinken. Wächst er zweistellig weiter (Nvidia +72 %), höchstens 79 – mit Warnhinweis statt „Überzeugt nicht“.
   const cheapLo = raw != null && A.b.y / A.b.n < .5, grows = o.eps_g1 != null && o.eps_g1 >= .10 && !(o.eps_rev90 < 0);
-  const lim = cheapLo ? 54 : peak ? (grows ? 79 : 54) : null, cap = raw != null && lim != null && raw > lim;
-  const res = { sus, gap: gap && adjOk, reit, cap, lim, peak, raw, R, A, prov, t: cap ? lim : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
+  // Absolut sehr teuer (Feedback 2.1.2027, Palantir: Forward-KGV 86 bei Branche 26 – nur gegenüber der eigenen, noch teureren
+  // Vergangenheit „günstig“): Forward-KGV über 40 und über dem 2,5-Fachen des Branchen-Medians → höchstens 64 („Gemischt“)
+  const fX = o.fpe_ntm || o.fpe, fM = vcMedK(o, "fpe"), rich = !o.fin && fX > 40 && fM > 0 && fX > 2.5 * fM;
+  const lims = [cheapLo ? 54 : null, peak ? (grows ? 79 : 54) : null, rich ? 64 : null].filter(x => x != null);
+  const lim = lims.length ? Math.min(...lims) : null, cap = raw != null && lim != null && raw > lim;
+  const res = { sus, gap: gap && adjOk, reit, cap, lim, peak, rich, fX, fM, raw, R, A, prov, t: cap ? lim : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
   VC_SCW.set(o, res); return res;
 }
 // REITs (Immobilien-Trusts): KGV und freier Cashflow sagen dort wenig (Maßstab wäre FFO – nicht kostenlos verfügbar) → kein Score
@@ -6071,6 +6075,7 @@ function sheetHtml(t) {
   if (S.prov) warn.push(`Vorläufiger Score: nicht in jedem Bereich genug prüfbare Kriterien (${["f", "q", "b"].map(a => `${VC_AREA[a]} ${S.A[a].n}`).join(", ")}) – meist fehlt die 5-Jahres-Historie. Er kann sich mit neuen Berichten noch deutlich ändern.`);
   if (S.cap && S.peak && S.lim === 79) warn.push(`Zykliker-Risiko beachten – Score auf 79 begrenzt (sonst ${S.raw}): Die operative Marge liegt ${omPP(o)}. Weil die Analysten weiter ${sgnPct(o.eps_g1, 0)} Gewinnwachstum erwarten und die Schätzungen nicht sinken, gilt das noch nicht als Gewinn-Hochpunkt – aber ein Rückgang der Marge würde das KGV schnell verteuern.`);
   else if (S.cap && S.peak && A_B(S) >= .5) warn.push(`Score auf 54 begrenzt (sonst ${S.raw}): Die operative Marge liegt ${omPP(o)} und der Gewinn wächst kaum noch${o.eps_rev90 < 0 ? " bzw. die Schätzungen sinken" : ""} – typisch für den Gewinn-Hochpunkt. Ein niedriges KGV ist dann kein echter Rabatt.`);
+  else if (S.cap && S.rich && S.lim === 64) warn.push(`Score auf 64 begrenzt (sonst ${S.raw}): Das Forward-KGV von ${fmt(S.fX, 1)} ist ${fmt(S.fX / S.fM, 1)}-mal so hoch wie der Branchen-Median (${fmt(S.fM, 1)}). Günstiger als die eigene Vergangenheit heißt hier nicht günstig – die Erwartungen sind schon hoch eingepreist.`);
   else if (S.cap) warn.push(`Score auf 54 begrenzt: Nur ${B.y} von ${B.n} Bewertungskriterien erfüllt – ohne Bewertung wären es ${S.raw}. Eine teure Aktie gilt nie als „überzeugend“.`);
   if (S.cap && S.peak) { /* Zykliker-Hinweis steht schon oben */ }
   else if (vcCyc(o, DV) && o.om != null && o.om5 > 0 && o.om / o.om5 - 1 >= .25) warn.push(`Zykliker am möglichen Gewinn-Hoch: Die operative Marge liegt ${omPP(o)}. Bei schwankenden Gewinnen ist das KGV oft genau am Hochpunkt am niedrigsten – danach sinken die Gewinne.`);
@@ -6094,6 +6099,7 @@ function sheetHtml(t) {
     !o.fin && o.fcf_m != null ? `freier Cashflow ${pct(o.fcf_m, 0)} vom Umsatz` : o.fin && o.roe != null ? `Eigenkapitalrendite ${pct(o.roe, 0)}` : ""].filter(Boolean);
   if (S.cap && S.peak && S.lim === 79 && br >= .5) head = "Günstig mit Zykliker-Risiko";
   else if (S.cap && S.peak && br >= .5) head = "Vorsicht trotz günstigem KGV";
+  else if (S.cap && S.rich && S.lim === 64) head = "Stark, aber absolut teuer";
   else if (S.cap && br >= .5) head = "Zu wenig Bewertungsvorteil";
   const fazit = head && S.t != null ? `<div class="sv-fz"><b>${esc(head)}:</b> ${esc(facts.join(", "))}.</div>` : "";
   const calc = S.t != null ? `<div class="sv-calc">${["f", "q", "b"].map(a => `${VC_AREA[a]} ${S.A[a].y}/${S.A[a].n}`).join(" · ")} → (${["f", "q", "b"].map(a => pct(S.A[a].y / S.A[a].n, 0)).join(" + ")}) / 3 = ${S.raw}${S.cap ? ` → begrenzt auf ${S.lim}` : ""}</div>` : "";
@@ -11736,8 +11742,16 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.308";
-const APP_NEWS = [["2027.01.308", "Burggraben und Smart Money", [
+const APP_VER = "2027.01.309";
+const APP_NEWS = [["2027.01.309", "Verlust-Aktien ohne Rechenfehler", [
+  ["Mehr Minus ist schlechter", "Bei negativen Werten (z. B. Cashflow −12,4 Mrd. gegen Ø −0,7 Mrd.) zeigt der Vergleich jetzt korrekt „darunter“ in Rot – vorher stand fälschlich „darüber“ in Grün."],
+  ["Wachstum in Worten", "Dreht der Gewinn ins Minus oder zurück, steht „in den Verlust“, „Gewinnwende“ oder „Verlust kleiner/größer“ statt unsinniger Prozentzahlen wie −6.713 %."],
+  ["Kurs/Umsatz für Verlustbringer", "Ohne positiven erwarteten Gewinn vergleicht Kairo Kurs/Umsatz und EV/EBITDA mit der Branche – beide stehen dann auch in der Tabelle. PEG ist ohne erwarteten Gewinn „nicht prüfbar“."],
+  ["Nur passende Kriterien", "Die KBV-Regel für Banken erscheint nur noch bei Banken und Versicherungen."],
+  ["Kein Prozent-Unsinn mehr", "Werte jenseits von ±999 % (winzige Basis) erscheinen in Worten; Dividenden über 25 % sind als unplausibel markiert. Geprüft mit einem automatischen Lauf über alle Steckbriefe."],
+  ["Absolut teuer bleibt teuer", "Liegt das Forward-KGV über 40 und beim 2,5-Fachen des Branchen-Medians (z. B. Palantir 86 gegen 26), ist der Score höchstens 64 – auch wenn die Aktie früher noch teurer war."],
+  ["Klarere Texte", "Fazit ohne doppelte Jahreszahl, Nettoschulden mit Hinweis, wenn das EBITDA nur durch Abschreibungen positiv ist."]]],
+ ["2027.01.308", "Burggraben und Smart Money", [
   ["Burggraben-Kriterium", "Neu in der Qualität: Kapitalrendite (ROIC) in mindestens 4 von 5 Jahren über 15 % – trennt dauerhaft starke Firmen von einem guten Jahr."],
   ["Smart Money im Steckbrief", "Hinweis bei Insider-Käufen der letzten 90 Tage und bei einer Leerverkaufsquote ab 10 % – zur Einordnung, zählt nicht zum Score."]]],
  ["2027.01.307", "Net Cash per Mehrheit aus drei Quellen", [
