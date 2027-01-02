@@ -602,6 +602,9 @@ def derive(sec: dict | None, yh: dict) -> dict:
     out["om"] = _r4(_div(T.get("oi"), T.get("rev")))
     out["roic"] = _r4(roic(T.get("oi"), T.get("tax"), T.get("pretax"), debt, B.get("eq"), cash, sti))
     out["hist"] = hist_metrics(src.get("hist") or {})
+    # Burggraben-Check (Feedback 2.1.2027): in wie vielen der letzten 5 Geschäftsjahre lag der ROIC über 15 %?
+    _ro = [x for x in (out["hist"].get("roic") or [])[-5:] if x is not None]
+    out["roic15"] = [sum(1 for x in _ro if x >= .15), len(_ro)] if len(_ro) >= 3 else None
     sh = [x for x in (out["hist"].get("sh") or []) if x]
     out["sh3"] = _r4(sh[-1] / sh[-4] - 1) if len(sh) >= 4 and sh[-4] > 0 else None
     out["fcf_m"] = _r4(_div(fcf, T.get("rev")))

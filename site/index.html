@@ -5852,6 +5852,8 @@ const VC_CRIT = [
   ["q", "Operative Marge mindestens auf dem 5-Jahres-Schnitt", o => o.fin || o.om == null || o.om5 == null ? null : o.om >= o.om5],
   ["q", "Net Cash oder Nettoschulden höchstens 2 × EBITDA", o => o.fin || o.netcash == null ? null : o.netcash >= 0 || (o.netdebt_ebitda != null && o.netdebt_ebitda <= 2)],
   ["q", "Kapitalrendite (ROIC) mindestens 10 %", o => o.fin || o.roic == null ? null : o.roic >= .10],
+  // Burggraben (Feedback 2.1.2027): dauerhaft hohe Kapitalrendite trennt echte Qualitätsfirmen von einem guten Jahr
+  ["q", "ROIC in mindestens 4 von 5 Jahren über 15 % (Burggraben)", o => o.fin || !o.roic15 || o.roic15[1] < 4 ? null : o.roic15[0] >= o.roic15[1] - 1],
   ["q", "Eigenkapitalrendite mindestens 10 %", o => !o.fin || o.roe == null ? null : o.roe >= .10],
   ["q", "Aktienanzahl in 3 Jahren höchstens +2 % (keine Verwässerung)", o => o.sh3 == null ? null : o.sh3 <= .02],
   ["b", "Forward-KGV mindestens 15 % unter dem 5-Jahres-Schnitt", o => o.fpe_vs5 == null ? null : o.fpe_vs5 <= -.15],
@@ -6066,6 +6068,10 @@ function sheetHtml(t) {
   if (o.n_an != null && o.n_an < 3) warn.push("Weniger als 3 Analysten – die Forecast-Werte sind wenig belastbar.");
   (o.fl || []).forEach(x => { if (VC_FLAG[x] && x !== "wenige_analysten" && !/sec_yahoo/.test(x)) warn.push(VC_FLAG[x]); });   // SEC↔Yahoo: jetzt Gegenprobe mit drei Quellen
   vcXc(o).forEach(x => warn.push("Daten unsicher – " + x));
+  // Smart Money (Feedback 2.1.2027): Insider-Käufe als Vertrauenssignal, hohe Leerverkaufsquote als Warnsignal – nur Hinweis, kein Kriterium
+  { const g = insSig(t), spf = (f || {}).spf;
+    if (g && g.score >= 1) warn.push(`Smart Money: ${g.buyers} Insider ${g.buyers === 1 ? "hat" : "haben"} in den letzten 90 Tagen gekauft${g.top ? ", darunter die Vorstandsspitze" : ""} – ein Vertrauenssignal, kein Kaufsignal.`);
+    if (spf >= .10) warn.push(`Leerverkauf: ${pct(spf, 1)} der frei handelbaren Aktien sind leerverkauft – viele Profis wetten auf fallende Kurse. Gründe prüfen.`); }
   Object.entries(o.xc || {}).filter(([, [, , , v]]) => v === "ersetzt").forEach(([k, [a, b, c]]) => warn.push(`${VC_XC[k] || k} aus Yahoo übernommen: Die SEC-Standardfelder zeigen ${svAmt(a)} (Schulden unter firmeneigenen Angaben, z. B. einer Finanztochter, fehlen dort), Yahoo-Kennzahlen (${svAmt(b)}) und Yahoo-Bilanz (${svAmt(c)}) stimmen überein – die Mehrheit zählt.`));
   // Fazit in einem Satz: was die Aktie ausmacht – aus den erfüllten Bereichen, mit den wichtigsten Zahlen
   const Fr = S.A.f && S.A.f.n ? S.A.f.y / S.A.f.n : null, Qr = S.A.q && S.A.q.n ? S.A.q.y / S.A.q.n : null;
@@ -11717,8 +11723,11 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.307";
-const APP_NEWS = [["2027.01.307", "Net Cash per Mehrheit aus drei Quellen", [
+const APP_VER = "2027.01.308";
+const APP_NEWS = [["2027.01.308", "Burggraben und Smart Money", [
+  ["Burggraben-Kriterium", "Neu in der Qualität: Kapitalrendite (ROIC) in mindestens 4 von 5 Jahren über 15 % – trennt dauerhaft starke Firmen von einem guten Jahr."],
+  ["Smart Money im Steckbrief", "Hinweis bei Insider-Käufen der letzten 90 Tage und bei einer Leerverkaufsquote ab 10 % – zur Einordnung, zählt nicht zum Score."]]],
+ ["2027.01.307", "Net Cash per Mehrheit aus drei Quellen", [
   ["GM, Ford, Deere & Co.", "Schulden von Finanztöchtern und Versorgern stehen bei der SEC oft unter firmeneigenen Angaben. Stimmen Yahoo-Kennzahlen und Yahoo-Bilanz überein, übernimmt Kairo deren Net Cash und rechnet EV/EBITDA und Nettoschulden/EBITDA neu – gekennzeichnet statt ausgeblendet."],
   ["Keine alten Bilanzen", "Meldet eine Firma einen Bilanzposten nicht mehr (z. B. Paccar seit 2019), bleibt die Bilanz leer statt veraltet."]]],
  ["2027.01.306", "Feinschliff nach Profi-Feedback", [
