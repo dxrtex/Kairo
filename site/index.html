@@ -5878,7 +5878,12 @@ function vcScore(o, f) {
   const skip = o.fin ? /Cashflow|Operative Marge|Net Cash|ROIC/ : /Eigenkapitalrendite/;
   // Schätzung unplausibel (z. B. Einheiten bei Yahoo vertauscht): Forward-KGV unter 30 % des KGV → Schätz-Kriterien nicht prüfbar
   // …außer die Analysten erwarten selbst mehr als eine Verdopplung des Gewinns (Erholung wie Take-Two, Charter – echt, kein Fehler)
-  const sus = o.fpe_ntm && o.pe && o.fpe_ntm / o.pe < .3 && !(o.eps_g1 >= 1), est = /nächstes Jahr|Gewinnschätzung|Forward-KGV|PEG/;
+  // Bereinigte Schätzungen in sich stimmig (Vorjahr, dieses und nächstes Jahr passen zueinander, Forward- und bereinigtes KGV
+  // plausibel) → der Abstand zum GAAP-KGV kommt von Sondereffekten (AbbVie, Pfizer, Datadog), nicht von einem Datenfehler
+  const epsR = o.eps_prev > 0 && o.eps0 > 0 ? o.eps0 / o.eps_prev : null;
+  const adjOk = o.fpe >= 5 && o.eps1 > 0 && epsR != null && epsR >= .4 && epsR <= 3 && o.fpe * o.eps1 / o.eps_prev >= 5;
+  const gap = o.fpe_ntm && o.pe && o.fpe_ntm / o.pe < .3 && !(o.eps_g1 >= 1);
+  const sus = gap && !adjOk, est = /nächstes Jahr|Gewinnschätzung|Forward-KGV|PEG/;
   const R = VC_CRIT.filter(([, l]) => !skip.test(l)).map(([a, l, fn]) => ({ a, l, ok: sus && est.test(l) ? null : fn(o, f || {}) })), A = {};
   for (const x of R) { if (x.ok == null) continue; const s = A[x.a] || (A[x.a] = { y: 0, n: 0 }); s.n++; if (x.ok) s.y++; }
   // Score nur mit genug prüfbaren Kriterien je Bereich – sonst käme eine Aktie mit Datenlücken zu leicht auf 100
@@ -5895,7 +5900,7 @@ function vcScore(o, f) {
   // sinken. Wächst er zweistellig weiter (Nvidia +72 %), höchstens 79 – mit Warnhinweis statt „Überzeugt nicht“.
   const cheapLo = raw != null && A.b.y / A.b.n < .5, grows = o.eps_g1 != null && o.eps_g1 >= .10 && !(o.eps_rev90 < 0);
   const lim = cheapLo ? 54 : peak ? (grows ? 79 : 54) : null, cap = raw != null && lim != null && raw > lim;
-  const res = { sus, reit, cap, lim, peak, raw, R, A, prov, t: cap ? lim : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
+  const res = { sus, gap: gap && adjOk, reit, cap, lim, peak, raw, R, A, prov, t: cap ? lim : raw, y: R.filter(x => x.ok).length, n: R.filter(x => x.ok != null).length };
   VC_SCW.set(o, res); return res;
 }
 // REITs (Immobilien-Trusts): KGV und freier Cashflow sagen dort wenig (Maßstab wäre FFO – nicht kostenlos verfügbar) → kein Score
@@ -6013,6 +6018,7 @@ function sheetHtml(t) {
   const devs = [["Forward-KGV", o.fpe_vs5], ["KGV", o.pe_vs5], ["Kurs/FCF", o.fin ? null : o.pfcf_vs5], ["PEG", o.peg_vs5]].filter(x => x[1] != null).map(([l, v]) => `${l} ${sgnPct(v, 0)}`).join(", ");
   const warn = [];
   if (br >= .5 && ((o.eps_g1 != null && o.eps_g1 < 0) || (o.eps_rev90 != null && o.eps_rev90 <= -.03))) warn.push("Günstig, aber die Gewinnerwartung sinkt – mögliche Value-Falle: Der Markt preist schwächere Zahlen ein.");
+  if (S.gap) warn.push("Das KGV nach Rechnungslegung (GAAP) liegt weit über dem bereinigten Forward-KGV – meist Sondereffekte wie Abschreibungen auf Zukäufe, Aktienvergütung oder Einmalkosten. Die Analysten-Schätzungen sind in sich stimmig und zählen.");
   if (S.sus) warn.push("Die Analysten-Schätzungen wirken unplausibel (Forward-KGV unter 30 % des KGV – meist ein Einheiten- oder Datenfehler bei Yahoo). Forecast, Forward-KGV und PEG zählen deshalb nicht; bitte bei der Firma gegenprüfen.");
   if (S.reit) warn.push("REIT (Immobilien-Trust): KGV und freier Cashflow sind hier wenig aussagekräftig, üblich ist Kurs/FFO – dafür gibt es keine kostenlosen Daten. Deshalb kein Score.");
   else if (S.t == null) warn.push("Zu wenige prüfbare Kriterien für einen Score – es fehlen Daten (meist Vorjahre oder Analysten-Schätzungen).");
@@ -11662,8 +11668,10 @@ function pushHtml() {
 }
 const BACKUP_KEYS = k => k.startsWith("kairo-") || k === PREF;
 // ---------- Was ist neu (nach jedem Update einmal) · Problem melden (mit Kontext, zum Einfügen im Chat mit Claude) ----------
-const APP_VER = "2027.01.303";
-const APP_NEWS = [["2027.01.303", "Zykliker fairer bewertet, klarere Texte", [
+const APP_VER = "2027.01.304";
+const APP_NEWS = [["2027.01.304", "Score auch bei Sondereffekten", [
+  ["Bereinigte Gewinne zählen", "Liegt das GAAP-KGV wegen Sondereffekten weit über dem Forward-KGV (z. B. AbbVie, Pfizer, Datadog, Synopsys), zählen die Analysten-Schätzungen jetzt, wenn sie in sich stimmig sind – mit Hinweis im Steckbrief. Nur echte Datenfehler bleiben ausgeschlossen."]]],
+ ["2027.01.303", "Zykliker fairer bewertet, klarere Texte", [
   ["Überschrift passt zu den Zahlen", "„bei starkem Wachstum“ nur, wenn Umsatz und Gewinn je mindestens +10 % wachsen und der freie Cashflow positiv ist; sinkt der Gewinn, heißt es „mit Gewinn-Delle“."],
   ["PEG ehrlich", "Sinkt der Gewinn im nächsten Jahr, gilt „PEG unter 1,5“ nicht als erfüllt."],
   ["Zykliker-Regel nur für Zykliker", "Die Begrenzung am Gewinn-Hoch gilt nur für zyklische Branchen und nur, wenn die Marge auch klar über der Branche liegt – Amazon fällt nicht mehr darunter."],
