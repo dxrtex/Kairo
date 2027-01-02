@@ -18,8 +18,15 @@ FWD = re.compile(r"\b(expects?|expected|anticipates?|outlook|guidance|forecasts?
 FULLY = re.compile(r"\b(full[- ]year|fiscal year|annual|FY ?\d{2,4})\b", re.I)
 QTR = re.compile(r"\b(quarter|q[1-4])\b", re.I)
 SPENDW = re.compile(r"\b(capital expenditures?|capex|expenses?|costs?|spending|investments?)\b", re.I)
-VERB = {1: re.compile(r"\b(rais(es|ed|ing)|increas(es|ed|ing)|lift(s|ed)?)\b[^.]{0,40}\b(outlook|guidance|forecast)\b", re.I),
-        -1: re.compile(r"\b(lower(s|ed|ing)?|reduc(es|ed|ing)|cut(s|ting)?)\b[^.]{0,40}\b(outlook|guidance|forecast)\b", re.I)}
+VERB = {1: re.compile(r"\b(rais(es|ed|ing)|increas(es|ed|ing)|lift(s|ed)?)\b[^.]{0,40}\b(outlook|guidance|forecast)\b"
+                     r"|\bup from (its |our |the )?(previous|prior|earlier|original) (guidance|outlook|forecast)\b", re.I),   # Snowflake 02.12.2026
+        -1: re.compile(r"\b(lower(s|ed|ing)?|reduc(es|ed|ing)|cut(s|ting)?)\b[^.]{0,40}\b(outlook|guidance|forecast)\b"
+                      r"|\bdown from (its |our |the )?(previous|prior|earlier|original) (guidance|outlook|forecast)\b", re.I)}
+# Rückblick auf den alten Ausblick („revenue of $293.6 million … 4.1% ahead of our guidance“, GitLab 01.12.2026): Satz beschreibt das
+# abgelaufene Quartal, keinen neuen Ausblick – zählt nur, wenn im Satz zusätzlich ein Zukunftsverb steht
+PASTREF = re.compile(r"\b(ahead of|above|exceed(ed|s|ing)?|beat(ing)?|surpass\w*|in line with|within|versus|vs\.?|compared (to|with)|relative to)\s+"
+                     r"(the\s+)?((high|top|upper) end of\s+)?(the\s+)?(our|its|the)?\s*(previous |prior |original |quarterly )?(guidance|outlook|forecast)\b", re.I)
+FWDV = re.compile(r"\b(expects?|anticipates?|sees|projects?|now forecasts?|is forecast|will be|to be in the range)\b", re.I)
 
 
 def _val(n: str, unit: str | None) -> float:
@@ -40,6 +47,8 @@ def parse(text: str) -> dict | None:
     out = None
     for sent in re.split(r"(?<=[.;])\s+", text):
         if len(sent) > 600 or not (FWD.search(sent) and REV.search(sent)):
+            continue
+        if PASTREF.search(sent) and not FWDV.search(sent):
             continue
         m = RANGE.search(sent)
         if m and not SPENDW.search(sent[max(0, m.start() - 60):m.start()]):

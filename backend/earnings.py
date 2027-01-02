@@ -50,7 +50,10 @@ MACRO = re.compile(r"\b(gdp|economic|economy|brent|inflation|interest[- ]rates?|
                    r"|\b(wheat|corn|soy\w*|crops?|harvest|grain|export|import)\s+(\w+\s+)?(forecast|outlook)\b"   # Metalle/Öl bleiben: Förderer nennen so ihren Ausblick
                    # Produktname, Marktberichte (14.11.2026: „Microsoft confirms Outlook outage“, „Tokyo market open: … raises guidance“)
                    r"|\boutlook\s+(outage|app|e-?mail|mail|users|service|down)\b|\bmicrosoft outlook\b"
-                   r"|\bmarket (open|close|wrap|movers)\b|\bnikkei average\b|\bstocks to watch\b", re.I)
+                   r"|\bmarket (open|close|wrap|movers)\b|\bnikkei average\b|\bstocks to watch\b"
+                   # Währung/Staat (02.12.2026, CIBC: „Canadian dollar expected to rebound … as government spending lifts growth outlook“)
+                   r"|\b(dollar|loonie|euro|yen|yuan|rupee|peso|won|pound|sterling|franc|currency)\b[^|]{0,40}\b(expected to|rebound|weaken|strengthen|rally|slide)\b"
+                   r"|\bgovernment spending\b", re.I)
 # Wörter, die als Firmenname allein zu viele fremde Treffer bringen (United Spirits ↔ United Airlines, Tata Consumer ↔ Tata Capital)
 GENERIC = {"united", "international", "american", "general", "first", "national", "global", "bank", "royal", "great", "new", "china",
            "tata", "bajaj", "hero", "star", "green", "nomura", "indian", "india", "japan", "advanced", "applied", "digital", "capital",
