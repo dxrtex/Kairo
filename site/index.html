@@ -6316,6 +6316,10 @@ document.addEventListener("change", e => { const f = e.target.closest("[data-scf
 let calData = null, calLoading = null, calIpoOpen = [];
 // Börsengänge live (16.11.2026): mit Finnhub-Schlüssel zusätzlich der Finnhub-IPO-Kalender (−7 bis +35 Tage) – ergänzt den Abend-Scan
 // (Nasdaq-IPO-Kalender), damit kurzfristig angesetzte Börsengänge sofort erscheinen. Gleiche Firma = ein Eintrag.
+// Angekündigt ohne Termin, aber längst an der Börse (2.1.2027: „Anthropic … Ende November 2026 geplant“ stand noch im Kalender,
+// obwohl ANT gehandelt wird) → ausblenden, sobald eine gehandelte Aktie mit diesem Namen im Scan ist
+const ipoStillOpen = L => L.filter(e => { const k = normName(String(e.name || "")).replace(/[^a-z0-9]/g, "");
+  return !k || !(searchIdx || []).some(r => r.c > 0 && normName(String(r.n || "")).replace(/[^a-z0-9]/g, "").startsWith(k)); });
 let ipoLiveAt = 0;
 function ipoLive() {
   const fh = liveKey("fh"); if (!fh || !calData || Date.now() - ipoLiveAt < 30 * 60e3) return; ipoLiveAt = Date.now();
@@ -8033,7 +8037,7 @@ function calendarHtml() {
       ${csel("calKind", [["", "Alle"], ["earnings", "Quartalszahlen"], ["div", "Dividenden"], ["macro", "Wirtschaft & Zinsen"], ["ipo", "Börsengänge"]], "Art")}
       ${csel("calScope", [["mine", "Nur wichtige"], ["all", "Alle"]], "Termine")}
       <span class="sc-tb-r"><span class="sc-cnt"><span class="sc-n">${fmt(list.length, 0)} Termine</span>${gl("cal")}</span></span></div>`
-    + ((state.calKind || "") === "" || state.calKind === "ipo" ? calIpoOpen.map(e => `<div class="ipo-open"><span class="k k-ipo">IPO</span><div><b>${esc(e.name)} · Börsengang angekündigt</b><span>${esc(ipoInfo(e))}</span></div></div>`).join("") : "");
+    + ((state.calKind || "") === "" || state.calKind === "ipo" ? ipoStillOpen(calIpoOpen).map(e => `<div class="ipo-open"><span class="k k-ipo">IPO</span><div><b>${esc(e.name)} · Börsengang angekündigt</b><span>${esc(ipoInfo(e))}</span></div></div>`).join("") : "");
   const nowM = (() => { const p = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }); return +p.slice(0, 2) * 60 + +p.slice(3, 5); })();
   const todayIsoB = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   const nextKey = (() => { const l = evSort(all.filter(e => e.date === todayIsoB)).find(e => { const t = evTime(e); return t.m >= nowM && t.m < 1500; }); return l ? (l.ticker || l.title) + "|" + l.date : ""; })();
