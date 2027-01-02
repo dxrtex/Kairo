@@ -834,17 +834,21 @@ def fix_fx(yh: dict, fpe_y: float | None, tpe: float | None) -> None:
     Maßstab ist Yahoos eigenes KGV (in Handelswährung): Entspricht der Abstand dem Wechselkurs, wird umgerechnet. Bei SAP, TSMC
     und den meisten ADRs liefert Yahoo schon Dollar – dann passt der Abstand nicht zum Kurs, und es ändert sich nichts."""
     fx, px, E, q = yh.get("fx"), yh.get("px"), yh.get("est") or {}, yh.get("q") or []
-    if not (fx and px and px > 0 and abs(fx - 1) > .06):
+    if not (fx and px and px > 0 and abs(fx - 1) > .03):
         return
-    near = lambda s: s > 0 and abs(s / fx - 1) < .10 and abs(s - 1) > .06
     ref = E.get("eps1") or E.get("eps0")
-    if fpe_y and fpe_y > 0 and ref and ref > 0 and near(px / fpe_y / ref):
-        for k in ("eps0", "eps1", "eps_prev", "eps1_lo", "eps1_hi", "eps_next4"):
-            if E.get(k) is not None:
-                E[k] = E[k] * fx
-        yh["est_fx"] = fx
+    s = px / fpe_y / ref if fpe_y and fpe_y > 0 and ref and ref > 0 else None
+    # Schätzungen in Berichtswährung: Yahoos Gewinn (Kurs ÷ Forward-KGV) weicht um etwa den Wechselkurs ab, nicht um ~0
+    if not (s and abs(s / fx - 1) < .10 and abs(s - 1) > .03):
+        return
+    for k in ("eps0", "eps1", "eps_prev", "eps1_lo", "eps1_hi", "eps_next4"):
+        if E.get(k) is not None:
+            E[k] = E[k] * fx
+    yh["est_fx"] = fx
+    # gemeldete Quartale kommen aus derselben Quelle: mit umrechnen, wenn auch Yahoos KGV grob in diese Richtung weist
     t4 = sum(a for _, a in q[-4:]) if len(q) >= 4 else None
-    if tpe and tpe > 0 and t4 and t4 > 0 and near(px / tpe / t4):
+    sq = px / tpe / t4 if tpe and tpe > 0 and t4 and t4 > 0 else None
+    if sq and abs(sq / fx - 1) < .20 and abs(sq - 1) > .03:
         yh["q"] = [[d, a * fx] for d, a in q]
         yh["qe"] = [[d, a * fx] for d, a in yh.get("qe") or []]
         yh["q_fx"] = fx
