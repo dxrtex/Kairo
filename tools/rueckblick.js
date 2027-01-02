@@ -48,6 +48,7 @@ for (const [d, L] of Object.entries(byD).sort()) {
 const dates = [...new Set(res.map(x => x.d))].sort();
 const avgD = {}; dates.forEach(d => avgD[d] = mean(res.filter(x => x.d === d).map(x => x.r)));
 res.forEach(x => x.ex = x.r - avgD[x.d]);
+const big = res.filter(x => x.r >= 2.5).map(x => x.tk + " " + x.d + " " + (x.r * 100).toFixed(0) + " %");
 const pct = v => v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1).replace(".", ",") + " %";
 const out = [];
 out.push(`# Rückblick Kairo-Score (Qualität + Bewertung)`, ``, `${res.length} Aktien-Stichtage · ${dates.length} Stichtage (${dates[0]} bis ${dates[dates.length - 1]}) · Ø ${Math.round(res.length / dates.length)} Aktien je Stichtag`, ``);
@@ -88,4 +89,5 @@ table("Deckel", capT, res);
 // Beispiel: die Spitzengruppe zu den letzten Stichtagen
 for (const d of dates.slice(-2)) { const top = res.filter(x => x.d === d).sort((a, b) => b.s - a.s).slice(0, 15);
   out.push(`Beste 15 am ${d}: ` + top.map(x => `${x.tk} ${x.s} (${pct(x.r)})`).join(", "), ``); }
+out.push(`Ø Rendite aller bewerteten Aktien je Stichtag: ` + dates.map(d => d.slice(0, 7) + " " + pct(avgD[d])).join(" · "), ``, `Sehr große Gewinne (ab +250 %, Stichprobe zur Kontrolle): ${big.length} – ` + big.slice(0, 40).join(", "), ``);
 console.log(out.join("\n"));

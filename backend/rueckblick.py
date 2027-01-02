@@ -110,9 +110,17 @@ def stock_at(us: dict, D: date, pxs: dict, splits: list, meta: dict) -> dict | N
 
 def fwd12(pxs: dict, D: date):
     """Rendite der folgenden 12 Monate inkl. Dividenden (Monatsschluss zu Monatsschluss)."""
-    a = pxs.get(D.isoformat()[:7], (None, None))[1]
-    b = pxs.get(f"{D.year + 1}-{D.month:02d}", (None, None))[1]
-    return round(b / a - 1, 4) if a and b else None
+    def at(y, m, k=1):
+        y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
+        return pxs.get(f"{y}-{m:02d}", (None, None))[k]
+
+    def ok(y, m):       # Kursfehler bei Yahoo (ein einzelner Monat weit weg von beiden Nachbarn) → Stichtag nicht werten
+        v, n = at(y, m), [x for x in (at(y, m - 1), at(y, m + 1)) if x]
+        return v and (not n or min(abs(v / x - 1) for x in n) < .35)
+    a, b = at(D.year, D.month), at(D.year + 1, D.month)
+    if not (a and b and ok(D.year, D.month) and ok(D.year + 1, D.month)):
+        return None
+    return round(b / a - 1, 4)
 
 
 def prices(tickers: list) -> tuple[dict, dict]:
