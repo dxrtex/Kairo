@@ -120,7 +120,7 @@ async def audit(url: str) -> list[str]:
     by = vc.get("by", {})
     big = sorted(by, key=lambda k: -(by[k].get("mc") or 0))[:250]
     odd = [k for k, o in by.items() if (o.get("eps0") or 0) <= 0 or (o.get("fcf") or 0) < 0 or (o.get("om") or 0) < 0][:350]
-    L = list(dict.fromkeys(big + odd))
+    L = list(by) if "--all" in sys.argv else list(dict.fromkeys(big + odd))
     bad = re.compile(AUDIT_BAD)
     errs: list[str] = []
     async with async_playwright() as p:
