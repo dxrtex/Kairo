@@ -316,3 +316,21 @@ def test_yahoo_stmt_jahresbericht_wenn_keine_quartale():
     assert st["ttm"]["rev"] == 100.0 and st["ttm"]["ni"] == 15.0 and st["ttm"]["ocf"] == 25.0 and st["ttm"]["capex"] == 5.0
     assert st["bal"]["cash"] == 33.0 and st["bal"]["debt"] == 9.0      # Bilanz vom neuesten Halbjahr
     assert st["hist"]["rev"] == [90.0, 100.0]
+
+
+def test_yahoo_jahre_nach_datum_statt_position():
+    """Cashflow-Tabelle mit mehr Jahren als die Gewinntabelle (Toyota): Werte nach Datum zuordnen, kein Absturz."""
+    import pandas as pd
+    from backend import valuecheck as V
+    r = pd.Series({pd.Timestamp("2026-03-31"): 5.0, pd.Timestamp("2025-03-31"): 4.0, pd.Timestamp("2024-03-31"): 3.0, pd.Timestamp("2022-03-31"): 1.0})
+    assert V._yalign(r, ["2024-03-31", "2025-03-31", "2026-03-31"], -1) == [-3.0, -4.0, -5.0]
+    assert V._yalign(None, ["2025-03-31"]) == [None]
+    m = V.hist_metrics({"y": ["2024", "2025", "2026"], "rev": [10.0, 11.0, 12.0], "ocf": [2.0, 3.0], "capex": [1.0]})
+    assert isinstance(m, dict)
+
+
+def test_roic_ohne_nettokapital_kein_unsinn():
+    """Kaum investiertes Kapital (Bargeld ≈ Schulden + Eigenkapital): Rendite wird ohne Bargeld-Abzug gerechnet."""
+    from backend import valuecheck as V
+    r = V.roic(oi=2.0, tax=0.0, pretax=2.0, debt=5.0, eq=1.0, cash=5.7, sti=0.0)
+    assert r is not None and r < 1

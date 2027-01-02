@@ -318,7 +318,7 @@ def roic(oi, tax, pretax, debt, eq, cash, sti):
 def hist_metrics(H: dict) -> dict:
     """Verläufe je Geschäftsjahr: operative Marge, ROIC, freier Cashflow (auch nach Aktienvergütung), Aktienanzahl."""
     n = len(H.get("y", []))
-    g = lambda k, i: (H.get(k) or [None] * n)[i]
+    g = lambda k, i: (lambda L: L[i] if i < len(L) else None)(H.get(k) or [])     # kurze Reihen → fehlt statt Absturz
     om, ro, fcf, fcfs, gm, nc = [], [], [], [], [], []
     for i in range(n):
         om.append(_div(g("oi", i), g("rev", i)))
@@ -825,6 +825,21 @@ def _yrow(df, keys):
     return None
 
 
+def _yalign(r, ys: list, sign: int = 1) -> list:
+    """Zeile einer Yahoo-Jahrestabelle auf die Jahresliste ys (aufsteigend) abbilden, Abweichung bis 10 Tage."""
+    if r is None:
+        return [None] * len(ys)
+    by = {str(c)[:10]: _num(v) for c, v in r.items()}
+    out = []
+    for y in ys:
+        v = by.get(y)
+        if v is None:
+            near = [d for d in by if abs((_d(d) - _d(y)).days) <= 10]
+            v = by[near[0]] if near else None
+        out.append(v * sign if v is not None else None)
+    return out
+
+
 def yahoo_stmt(tk) -> dict | None:
     # freq="quarterly" liefert die Zeilen als „TotalRevenue“ (wie die Jahrestabellen); .quarterly_income_stmt hätte „Total Revenue“
     qi, qc, qb = tk.get_income_stmt(freq="quarterly"), tk.get_cashflow(freq="quarterly"), tk.get_balance_sheet(freq="quarterly")
@@ -870,10 +885,11 @@ def yahoo_stmt(tk) -> dict | None:
         r = _yrow(df, keys)
         if r is None and k == "da":
             r = _yrow(ac, keys)
-        H[k] = [(_num(x) * (-1 if k == "capex" and _num(x) is not None else 1)) if _num(x) is not None else None for x in reversed(list(r.values))] if r is not None else [None] * len(H["y"])
+        # nach Datum zuordnen: Gewinn-, Cashflow- und Bilanztabelle haben bei Yahoo teils unterschiedlich viele Jahre
+        # (2.1.2027: Toyota, Honda – 4 gegen 5 Spalten → Absturz, Aktie fehlte ganz)
+        H[k] = _yalign(r, H["y"], -1 if k == "capex" else 1)
     for k, keys in Y_BAL.items():
-        r = _yrow(ab, keys)
-        H[k] = [_num(x) for x in reversed(list(r.values))] if r is not None else [None] * len(H["y"])
+        H[k] = _yalign(_yrow(ab, keys), H["y"])
     ann = bool(T.pop("annual", 0))
     return {"src": "Yahoo", "ttm": T, "bal": B, "hist": H, "ttm_end": te, "annual": ann}
 
