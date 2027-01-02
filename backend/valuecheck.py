@@ -613,6 +613,7 @@ def derive(sec: dict | None, yh: dict) -> dict:
     if out["fin"]:
         out["pb"] = yh.get("pb")
         out["roe"] = _r4(_div(T.get("ni"), B.get("eq")))
+    out["beat"] = yh.get("beat")               # [geschlagen, von, Ø Überraschung]
     out["flags"] = flags(out, yh)
     return out
 
@@ -752,6 +753,10 @@ def yahoo_part(t: str, need_stmt: bool) -> dict:
         yh["q"] = sorted([[d, a] for d, a, _ in rows if a is not None])
         # Konsens kurz vor jeder Meldung (für die Nachbildung des historischen Forward-KGV näher an der damaligen Erwartung)
         yh["qe"] = sorted([[d, e if e is not None else a] for d, a, e in rows if a is not None])
+        # Überraschung der letzten 4 gemeldeten Quartale (gemeldet vs. Konsens) – „Underpromise & Overdeliver“ (Feedback 2.1.2027)
+        sp = sorted([(d, a, e) for d, a, e in rows if a is not None and e is not None and abs(e) > 1e-9])[-4:]
+        if len(sp) >= 2:
+            yh["beat"] = [sum(1 for _, a, e in sp if a > e), len(sp), round(statistics.fmean((a - e) / abs(e) for _, a, e in sp), 4)]
     except Exception:
         yh["q"] = []
     # Gewinn je Aktie in Kurswährung und je gehandeltem Papier: Bei manchen ADRs meldet Yahoo die Quartalsgewinne und Schätzungen in
@@ -1093,7 +1098,7 @@ def combine(parts: list[Path], prev: Path | None) -> dict:
             if len(xs) < 8:
                 continue
             m = {}
-            for k in ("fpe", "p_fcf", "ev_ebitda", "om", "roic"):
+            for k in ("fpe", "p_fcf", "ev_ebitda", "om", "roic", "pb", "roe"):   # pb/roe: Banken & Versicherungen
                 v = [x[k] for x in xs if x.get(k) is not None]
                 if len(v) >= 8:
                     m[k] = round(statistics.median(v), 4)
