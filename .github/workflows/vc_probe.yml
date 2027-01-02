@@ -1,0 +1,31 @@
+name: vc probe (temporär)
+on:
+  push:
+    branches: [claude/waehrung-fcf]
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: |
+          python - <<'PY'
+          import yfinance as yf
+          for t in ["ASML", "SAP", "NVO", "TSM", "TM", "SONY", "BABA", "SHEL", "ASML.AS", "SAP.DE", "NESN.SW", "AZN", "UL", "TTE", "INFY", "MELI"]:
+              try:
+                  tk = yf.Ticker(t); i = tk.get_info()
+                  ee = tk.get_earnings_estimate()
+                  eh = tk.get_earnings_dates(limit=8)
+                  q = [round(float(x), 3) for x in eh["Reported EPS"].dropna().values[:4]] if eh is not None else []
+                  ac = tk.get_cashflow(); ai = tk.get_income_stmt()
+                  print("==", t, "cur", i.get("currency"), "fcur", i.get("financialCurrency"), "px", i.get("currentPrice"), "tpe", i.get("trailingPE"), "fpe", i.get("forwardPE"),
+                        "teps", i.get("trailingEps"), "feps", i.get("forwardEps"), "est", None if ee is None else [round(float(x), 3) for x in ee["avg"].values], "q4", q, flush=True)
+                  print("   CF-Zeilen", [k for k in (ac.index if ac is not None else []) if "Cash" in k or "Capital" in k][:12], "CF-Spalten", [str(c)[:10] for c in (ac.columns if ac is not None else [])],
+                        "IS-Spalten", [str(c)[:10] for c in (ai.columns if ai is not None else [])], flush=True)
+                  if ac is not None and "OperatingCashFlow" in ac.index:
+                      print("   OCF", [None if v != v else round(float(v) / 1e9, 2) for v in ac.loc["OperatingCashFlow"].values], "CAPEX", [None if v != v else round(float(v) / 1e9, 2) for v in ac.loc["CapitalExpenditure"].values] if "CapitalExpenditure" in ac.index else None, flush=True)
+              except Exception as e:
+                  print("== ERR", t, repr(e), flush=True)
+          PY
