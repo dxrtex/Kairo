@@ -259,6 +259,8 @@ def sec_part(facts: dict) -> dict | None:
     out["ttm"] = T
     out["fcur"] = cur
     cash, ce = latest_stock(S["cash"])
+    if ce and rev_end and (_d(rev_end) - _d(ce)).days > 200:
+        cash, ce = None, None    # Cash-Tag aufgegeben (2.1.2027: Paccar – Bilanz von 2019) → keine Bilanz statt einer veralteten
     # alle Bilanzposten zum selben Stichtag wie die Barmittel – sonst mischen sich alte Werte von Tags ein, die eine Firma
     # nicht mehr verwendet (1.1.2027: Alphabet meldete Schulden unter neuem Tag, der alte Stand von 2025 blieb hängen)
     # je Tag einzeln und den größten Wert nehmen: manche Firmen melden „ShortTermInvestments“ = 0 und die Wertpapiere unter
@@ -1031,8 +1033,26 @@ def apply_xcheck(o: dict, xc: dict) -> None:
     """Unsichere Rohzahlen: abhängige Kennzahlen entfernen (der Score zählt sie dann als „nicht prüfbar“)."""
     if not xc:
         return
+    xc = dict(xc)
+    # Net Cash: stimmen Yahoo-Kennzahlen und Yahoo-Bilanz überein und nur die SEC-Standardfelder weichen ab, fehlen dort meist
+    # Schulden unter firmeneigenen Tags (2.1.2027: GM/Ford/Deere – Schulden der Finanztöchter, Versorger). Dann gilt die Mehrheit:
+    # Yahoo-Wert übernehmen und Net Cash, Net Cash/Börsenwert, EV/EBITDA, Nettoschulden/EBITDA neu rechnen – gekennzeichnet.
+    nc = xc.get("netcash")
+    old = o.get("netcash")
+    if nc and nc[3] == "falsch" and nc[1] is not None and old and o.get("nc_mc") is not None:
+        new = nc[1]
+        k = o["nc_mc"] / old                                  # = Kurs-Wechselkurs / Börsenwert
+        o["netcash"], o["nc_mc"] = _r(new), _r4(new * k)
+        if o.get("ev_ebitda") is not None and 1 - old * k > 0 and 1 - new * k > 0:
+            o["ev_ebitda"] = round(o["ev_ebitda"] * (1 - new * k) / (1 - old * k), 2)
+        else:
+            o["ev_ebitda"] = None
+        eb = o.get("ebitda")
+        o["netdebt_ebitda"] = round(-new / eb, 2) if new < 0 and eb and eb > 0 else None
+        xc["netcash"] = [nc[0], nc[1], nc[2], "ersetzt"]
     o["xc"] = {k: [_r(v[0]), _r(v[1]), _r(v[2]), v[3]] for k, v in xc.items()}
-    drop = sorted({d for k in xc for d in XC_DROP[k] if o.get(d) is not None})
+    keep = {"netcash", "nc_mc", "ev_ebitda", "netdebt_ebitda"} if xc.get("netcash", [0, 0, 0, ""])[3] == "ersetzt" else set()
+    drop = sorted({d for k in xc for d in XC_DROP[k] if o.get(d) is not None and not (k == "netcash" and d in keep)})
     for d in drop:
         o[d] = None
     o["xc_drop"] = drop
