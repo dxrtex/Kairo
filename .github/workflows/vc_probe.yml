@@ -13,15 +13,16 @@ jobs:
       - run: pip install -r requirements.txt
       - run: |
           python - <<'PY'
+          import traceback
           from backend.earnfast import ciks
           from backend import valuecheck as V
           cm = ciks()
-          for s in ["ABBV","PFE","DDOG","SNPS","NVO","TAK","UL","BTI","MSFT","NVDA","LLY","SONY","TM","RR.L","NESN.SW"]:
+          for s in ["TM","HMC","MUFG"]:
               try:
-                  o = V.one(s, cm.get(s))
-                  print("==", s, {k: o.get(k) for k in ("fpe","fpe_ntm","fpe5","fpe_vs5","pe","pe5","roic","eps0","eps_prev")}, flush=True)
-              except Exception as e:
-                  print("== ERR", s, repr(e)[:200], flush=True)
+                  o = V.one(s, cm.get(s)); print("== ok", s, o.get("src"), o.get("fpe"), o.get("pe"), flush=True)
+              except Exception:
+                  print("== TB", s, traceback.format_exc().replace("\n", " | ")[-1500:], flush=True)
+          PY
           PY
           PY
           PY
