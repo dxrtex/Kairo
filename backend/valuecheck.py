@@ -457,6 +457,10 @@ def five_year(out: dict, src: dict, yh: dict, fx: float) -> dict:
         ni = out.get("ni_ttm")
         r["pe"] = _ratio(out.get("mc") or yh.get("mc"), ni, fx) if ni and ni > 0 else None
     h = pe_history(pxm, ttm_eps_series(q), 5) if len(q) >= 8 else None
+    if not h and len(q) >= 8:                  # kürzere Börsen-/Gewinnhistorie (Börsengang, Abspaltung): 3-Jahres-Schnitt, gekennzeichnet
+        h = pe_history(pxm, ttm_eps_series(q), 3)
+        if h:
+            r["pe5_y"] = 3
     if h:
         r["pe5"], r["pe_vs5"] = h["avg"], _vs(r["pe"], h["avg"])
     # Kurs / freier Cashflow je Geschäftsjahr: Börsenwert am Jahresende (Kurs × Aktienanzahl; Aktiensplits ausgeklammert)
@@ -547,6 +551,10 @@ def derive(sec: dict | None, yh: dict) -> dict:
         if h:
             out[f"fpe{yrs}"] = h["avg"]
             out["fpe_ser"] = h["ser"]                 # Verlauf für den Chart (wie TIKR/Koyfin): 10 Jahre, sonst 5
+    if not out.get("fpe5"):
+        h = fwd_pe_history(yh.get("pxm"), q, e4, 3)
+        if h:
+            out["fpe5"], out["fpe5_y"], out["fpe_ser"] = h["avg"], 3, h["ser"]
     if out["fpe_ntm"] and out.get("fpe5"):
         out["fpe_vs5"] = round(out["fpe_ntm"] / out["fpe5"] - 1, 4)
     # ohne gemeldete Investitionen kein freier Cashflow (sonst würde der operative Cashflow als FCF gelten – Eli Lilly 1.1.2027)
