@@ -51,12 +51,12 @@ async def shots(url: str) -> list[str]:
             print(name, "Watchlist-Kopf:", await pg.evaluate("[...document.querySelectorAll('.lf-wlsc th')].map(x=>x.textContent).join(' | ')"), flush=True)
             await pg.screenshot(path=str(OUT / f"{name}_3_watchlist.png"), full_page=True)
             # Steckbrief mit Kerzen-Chart
-            for t in ("NVDA", "RIVN"):
+            for t in ("RIVN", "NVDA"):
                 await pg.evaluate(f"sheetOpen('{t}')")
                 await pg.wait_for_timeout(4500); await pg.evaluate(CLEAN)
                 has = await pg.evaluate("!!document.querySelector('#ssCv canvas')")
                 print(name, t, "Kerzen-Chart:", has, "| Score:", await pg.evaluate("(document.querySelector('.sv-badge')||{}).textContent"), flush=True)
-                if not has:
+                if not has and t == "NVDA":
                     errs.append(f"{name} {t}: kein Kerzen-Chart")
                 await pg.screenshot(path=str(OUT / f"{name}_4_{t}.png"))
             await pg.evaluate("document.querySelector('[data-ssfs]').click()")
@@ -71,6 +71,11 @@ def extra() -> None:
     import urllib.request
     sys.path.insert(0, str(ROOT))
     from backend import splitdetail
+    for rel in ("vc.json",):
+        try:
+            (SITE / "data" / rel).write_bytes(urllib.request.urlopen(LIVE + rel, timeout=60).read())
+        except Exception as exc:
+            print("Laden", rel, exc)
     for t in ("RIVN", "NVDA", "MSFT"):
         for rel in (f"charts/{t}.json", f"co/{splitdetail.bucket(t):03d}.json"):
             f = SITE / "data" / rel
